@@ -1314,7 +1314,31 @@ h3 {
 .landing-hero h1, .landing-not-found h1 { color: var(--text-primary); font-size: clamp(42px, 6vw, 80px); line-height: 0.99; }
 .landing-hero .lead, .landing-not-found .lead { margin-block: 18px 26px; }
 .landing-hero .cta-row { flex-wrap: wrap; }
+.landing-media { position: relative; overflow: hidden; }
 .landing-photo { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg-dark-basil); }
+
+@media (prefers-reduced-motion: no-preference) {
+  img[data-photo-motion], [data-photo-motion] > :is(img, .water-motion) {
+    animation: photo-drift var(--photo-drift-duration, 18s) ease-in-out infinite alternate paused;
+  }
+  [data-photo-motion][data-photo-motion-visible], [data-photo-motion][data-photo-motion-visible] > :is(img, .water-motion) {
+    animation-play-state: running;
+  }
+  [data-photo-motion="out"] {
+    --photo-drift-start: 1.055;
+    --photo-drift-end: 1;
+    --photo-drift-duration: 20s;
+  }
+  [data-photo-motion="rise"] {
+    --photo-drift-start: 1.03;
+    --photo-drift-end: 1.045;
+    --photo-drift-lift: -1%;
+  }
+  @keyframes photo-drift {
+    from { scale: var(--photo-drift-start, 1); translate: 0 0; }
+    to { scale: var(--photo-drift-end, 1.048); translate: 0 var(--photo-drift-lift, 0%); }
+  }
+}
 .landing-sections { max-width: 760px; display: grid; gap: 36px; margin-block: clamp(48px, 8vw, 104px); }
 .landing-sections h2 { font-size: clamp(30px, 4vw, 46px); margin-block-end: 12px; }
 .landing-sections p { color: var(--text-secondary); font-size: 17px; line-height: 1.65; }

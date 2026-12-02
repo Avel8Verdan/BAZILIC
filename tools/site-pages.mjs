@@ -33,6 +33,7 @@ const pages = [
     intent: 'Сравнить варианты аренды', coverage: 'Дома 35 и 75 м², вместимость, выбор дома и всей территории',
     lead: 'В БАЗИЛИКе два дома с оборудованными кухнями, панорамными окнами и выходом на общую территорию у протоки Волги. Выберите дом по составу гостей и планировке.',
     image: 'assets/01_hero_bazilic_photo.webp', alt: 'Два дома БАЗИЛИКа на общей территории в посёлке Власть Труда',
+    motion: { 'photo-motion': 'out' },
     sections: [
       ['Дом 02 · 35 м²', '<p>Подойдёт паре или семье до четырёх гостей. В отдельной спальне — двуспальная кровать, в гостиной — диван-кровать. Есть кухня, стиральная машина и тёплый пол в ванной.</p><p><a class="text-link" href="/doma/35-m2/">Посмотреть дом 35 м²</a></p>'],
       ['Дом 01 · 75 м²', '<p>Подойдёт семье или небольшой компании до шести гостей по условиям прямого бронирования. В доме есть второй свет, мезонин, большая гостиная, кухня и собственная терраса.</p><p><a class="text-link" href="/doma/75-m2/">Посмотреть дом 75 м²</a></p>'],
@@ -46,6 +47,7 @@ const pages = [
     intent: 'Выбрать дом для двоих или семьи до четырёх гостей', coverage: 'Одна спальня, спальные места, кухня, отдых пары и семьи',
     lead: 'Дом 02 расположен в посёлке Власть Труда. В отдельной спальне стоит двуспальная кровать. В гостиной у панорамных окон есть диван-кровать и кухня.',
     image: 'assets/02_house2_living_dining_glossy.webp', alt: 'Гостиная и кухня дома 35 м² в комплексе БАЗИЛИК',
+    motion: { 'photo-motion': 'in' },
     accommodation: { size: 35, guests: 4 },
     sections: [
       ['Планировка и оснащение', '<p>В доме есть плита, микроволновая печь, холодильник, чайник и посуда. В ванной — тёплый пол и стиральная машина. Wi-Fi и парковка входят в условия проживания.</p>'],
@@ -60,6 +62,7 @@ const pages = [
     intent: 'Забронировать дом для семьи или компании', coverage: 'Планировка, мезонин, терраса, вместимость и оснащение',
     lead: 'Дом 01 — просторный барнхаус со вторым светом, панорамными окнами и собственной деревянной террасой. Площадь дома — 75 м².',
     image: 'assets/gallery/05_panoramic_living_area.webp', alt: 'Светлая гостиная дома 75 м² с панорамными окнами',
+    motion: { 'photo-motion': 'rise' },
     accommodation: { size: 75, guests: 6 },
     sections: [
       ['Как разместиться', '<p>На первом этаже есть спальня с двуспальной кроватью. В мезонине — две односпальные кровати, в гостиной — диван-кровать. Если приезжаете с маленькими детьми или гостями, которым неудобно подниматься наверх, уточните расположение спальных мест перед бронью.</p>'],
@@ -74,6 +77,7 @@ const pages = [
     intent: 'Найти загородный отдых с бассейном, баней или чаном', coverage: 'Открытый бассейн, баня, чан на дровах и правила бронирования',
     lead: 'В БАЗИЛИКе на общей территории есть открытый бассейн с подогревом, шезлонги, русская баня и банный чан на дровах. Проживание — в двух отдельных домах у протоки Волги.',
     image: 'assets/10_pool_luxury_glossy.webp', alt: 'Открытый бассейн с подогревом и шезлонгами в комплексе БАЗИЛИК',
+    motion: { 'water-motion': 'pool' },
     sections: [
       ['Бассейн для проживающих', '<p>Посещение открытого бассейна входит в условия проживания. Сезон работы и доступность на выбранные даты уточняйте при бронировании, особенно в холодное время и межсезонье.</p>'],
       ['Русская баня и чан на дровах', '<p>Баню или чан можно запросить при бронировании дома. Согласуйте с администратором доступное время и стоимость, если хотите включить их в поездку.</p>'],
@@ -87,6 +91,7 @@ const pages = [
     intent: 'Спланировать поездку по Самарской области и из Центральной России', coverage: 'Адрес, координаты, автомобильный маршрут, пересадка в Самаре из Москвы',
     lead: `${address}. Координаты для навигатора: 53.438473, 50.048846.`,
     image: 'assets/19_location_view.webp', alt: 'Местность у комплекса БАЗИЛИК в коттеджном посёлке Булгари Парк',
+    motion: { 'cloud-motion': 'location' },
     sections: [
       ['На машине из Самары или Тольятти', `<p>Постройте маршрут до карточки «БАЗИЛИК». Укажите стартовую точку и учитывайте выбранное навигатором время в пути. Если въезд в коттеджный посёлок требует уточнения, заранее свяжитесь с администратором.</p><p><a class="text-link" href="${map}">Открыть БАЗИЛИК в Яндекс Картах</a></p>`],
       ['Из Москвы и Центральной России', '<p>Если едете из Москвы или Рязани на поезде, проверьте билеты до Самары. Из Москвы также можно рассмотреть перелёт в аэропорт Курумоч. От вокзала или аэропорта отдельно постройте маршрут до посёлка Власть Труда. Согласуйте время приезда и доступность дома до покупки билетов.</p><p><a class="text-link" href="https://www.rzd.ru/">Проверить билеты и расписание у РЖД</a> · <a class="text-link" href="https://www.s7.ru/ru/flight/from/MOW/to/KUF/">Посмотреть рейсы в Курумоч</a></p>'],
@@ -153,7 +158,10 @@ function metadata(page) {
 function photo(page) {
   const { webp, sourceWidth, sourceHeight } = photos[page.image];
   const variants = webp.map(({ path, width }) => `/${path} ${width}w`).join(', ');
-  return `<img class="landing-photo" src="/${webp.at(-2).path}" srcset="${variants}" sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 1280px) 44vw, 565px" alt="${escapeHtml(page.alt)}" width="${sourceWidth}" height="${sourceHeight}" fetchpriority="high" decoding="async" />`;
+  const attributes = Object.entries(page.motion).map(([name, value]) => `data-${name}="${value}"`).join(' ');
+  return `<figure class="landing-media" ${attributes}>
+      <img class="landing-photo" src="/${webp.at(-2).path}" srcset="${variants}" sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 1280px) 44vw, 565px" alt="${escapeHtml(page.alt)}" width="${sourceWidth}" height="${sourceHeight}" fetchpriority="high" decoding="async" />
+    </figure>`;
 }
 
 function header() {
@@ -172,6 +180,9 @@ function footer() {
 }
 
 function render(page) {
+  const [motion] = Object.keys(page.motion);
+  const motionScript = motion === 'cloud-motion' ? 'clouds-motion.js' : `${motion}.js`;
+  const motionVersion = motion === 'water-motion' ? '?v=scenic-1' : '';
   return `<!doctype html>
 <html lang="ru">
 <head>
@@ -179,17 +190,18 @@ function render(page) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 ${metadata(page)}
   <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=scenic-1" />
+  <script type="module" src="/${motionScript}${motionVersion}"></script>
 </head>
 <body class="landing-page">
 ${header()}
 <main class="landing-wrap" id="content" tabindex="-1">
   <nav class="landing-crumbs" aria-label="Путь к странице"><ol>${trail(page).map((item) => item === page ? `<li aria-current="page">${item.nav}</li>` : `<li><a href="${item.path}">${item.nav}</a></li>`).join('')}</ol></nav>
   <section class="landing-hero">
+    ${photo(page)}
     <div><h1>${page.h1}</h1><p class="lead">${page.lead}</p>
       <div class="cta-row"><a class="btn btn-primary" href="tel:+79276881500">Уточнить даты</a><a class="btn btn-outline-dark" href="${travel}#hotelOffers">Посмотреть на Яндексе</a></div>
     </div>
-    ${photo(page)}
   </section>
   <div class="landing-sections">${page.sections.map(([title, copy]) => `<section><h2>${title}</h2>${copy}</section>`).join('')}</div>
 </main>

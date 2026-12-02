@@ -8,7 +8,10 @@ const stagingBuild = process.argv.includes('--staging');
 const outputDirectory = stagingBuild ? 'dist-staging' : 'dist';
 const destination = resolve(root, outputDirectory);
 const staging = await mkdtemp(join(root, '.tmp-dist-'));
-const rootFiles = ['styles.css', 'app.js', 'booking.js', 'gallery-layout.js', 'photo-data.js', 'hero-shadows.js', 'water-motion.js'];
+const rootFiles = [
+  'styles.css', 'app.js', 'booking.js', 'gallery-layout.js', 'photo-data.js',
+  'hero-shadows.js', 'water-motion.js', 'photo-motion.js', 'clouds-motion.js',
+];
 
 async function copy(relativePath, outputPath = relativePath) {
   const target = join(staging, outputPath);

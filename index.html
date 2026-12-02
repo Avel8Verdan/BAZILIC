@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- metadata -->
   <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=scenic-1" />
 </head>
 <body>
   <a class="skip-link" href="#top">К основному содержанию</a>
@@ -107,6 +107,10 @@
 
     <!-- SECTION 2: FULL-WIDTH 50/50 PHILOSOPHY SPLIT -->
     <section class="split-full bg-canvas" id="about">
+      <figure class="split-media clickable-media" data-photo-motion="out" data-water-motion="lake" data-lightbox-src="assets/03_house2_panoramic_lake_glossy.webp" data-lightbox-caption="Панорамный вид на озеро и Жигулёвские горы из столовой">
+        <img src="/assets/responsive/03_house2_panoramic_lake_glossy-640.webp" srcset="/assets/responsive/03_house2_panoramic_lake_glossy-384.webp 384w, /assets/responsive/03_house2_panoramic_lake_glossy-640.webp 640w, /assets/responsive/03_house2_panoramic_lake_glossy-896.webp 896w" sizes="(max-width: 1120px) 100vw, 50vw" width="896" height="1200" decoding="async" alt="Панорамный вид на озеро из окна дома БАЗИЛИК" loading="lazy" />
+        <canvas class="water-motion" width="896" height="1200" aria-hidden="true"></canvas>
+      </figure>
       <div class="split-copy">
         <div class="eyebrow eyebrow-cedar"><span></span>01 · О территории</div>
         <h2>Архитектура, природа и приватность на 23 сотках</h2>
@@ -130,10 +134,6 @@
           </div>
         </div>
       </div>
-      <figure class="split-media clickable-media" data-water-motion="lake" data-lightbox-src="assets/03_house2_panoramic_lake_glossy.webp" data-lightbox-caption="Панорамный вид на озеро и Жигулёвские горы из столовой">
-        <img src="/assets/responsive/03_house2_panoramic_lake_glossy-640.webp" srcset="/assets/responsive/03_house2_panoramic_lake_glossy-384.webp 384w, /assets/responsive/03_house2_panoramic_lake_glossy-640.webp 640w, /assets/responsive/03_house2_panoramic_lake_glossy-896.webp 896w" sizes="(max-width: 1120px) 100vw, 50vw" width="896" height="1200" decoding="async" alt="Панорамный вид на озеро из окна дома БАЗИЛИК" loading="lazy" />
-        <canvas class="water-motion" width="896" height="1200" aria-hidden="true"></canvas>
-      </figure>
     </section>
 
     <!-- SECTION 3: HOUSE 01 (75 m²) FULL-WIDTH SHOWCASE + 4-COL INTERIOR STRIP -->
@@ -170,7 +170,7 @@
           <img
             src="/assets/responsive/gallery/05_panoramic_living_area-640.webp" srcset="/assets/responsive/gallery/05_panoramic_living_area-384.webp 384w, /assets/responsive/gallery/05_panoramic_living_area-640.webp 640w, /assets/responsive/gallery/05_panoramic_living_area-960.webp 960w, /assets/responsive/gallery/05_panoramic_living_area-1440.webp 1440w" sizes="(max-width: 1120px) 100vw, 52vw" width="1800" height="2400" decoding="async"
             alt="Дом для семьи (75 м²) — Светлая гостиная с панорамными окнами"
-            class="slider-main-img"
+            class="slider-main-img" data-photo-motion="rise"
             loading="lazy"
           />
           <div class="slider-controls">
@@ -208,7 +208,7 @@
           <img
             src="/assets/responsive/02_house2_living_dining_glossy-640.webp" srcset="/assets/responsive/02_house2_living_dining_glossy-384.webp 384w, /assets/responsive/02_house2_living_dining_glossy-640.webp 640w, /assets/responsive/02_house2_living_dining_glossy-896.webp 896w" sizes="(max-width: 1120px) 100vw, 52vw" width="896" height="1200" decoding="async"
             alt="Дом для пары (35 м²) — гостиная и столовая"
-            class="slider-main-img"
+            class="slider-main-img" data-photo-motion="in"
             loading="lazy"
           />
           <div class="slider-controls">
@@ -425,13 +425,13 @@
           <a href="/kak-dobratsya/" class="btn btn-outline-dark">Как добраться</a>
         </div>
       </div>
-      <figure class="split-media clickable-media" data-lightbox-src="assets/19_location_view.webp" data-lightbox-caption="БАЗИЛИК — КП Булгари Парк, 106, Самарская область">
+      <figure class="split-media clickable-media" data-cloud-motion="location" data-lightbox-src="assets/19_location_view.webp" data-lightbox-caption="БАЗИЛИК — КП Булгари Парк, 106, Самарская область">
         <img src="/assets/responsive/19_location_view-640.webp" srcset="/assets/responsive/19_location_view-384.webp 384w, /assets/responsive/19_location_view-640.webp 640w, /assets/responsive/19_location_view-900.webp 900w" sizes="(max-width: 1120px) 100vw, 50vw" width="900" height="1200" decoding="async" alt="БАЗИЛИК в коттеджном посёлке Булгари Парк" loading="lazy" />
       </figure>
     </section>
 
     <!-- SECTION 9: FULL-BLEED FINAL CTA -->
-    <section class="final-cta">
+    <section class="final-cta" data-cloud-motion="lake">
       <img src="/assets/responsive/20_final_cta_bg-960.webp" srcset="/assets/responsive/20_final_cta_bg-384.webp 384w, /assets/responsive/20_final_cta_bg-640.webp 640w, /assets/responsive/20_final_cta_bg-960.webp 960w, /assets/responsive/20_final_cta_bg-1200.webp 1200w" sizes="100vw" width="1200" height="1600" decoding="async" alt="Озеро и Жигулёвские горы рядом с БАЗИЛИК" class="final-cta-bg" loading="lazy" />
       <div class="final-cta-scrim" aria-hidden="true"></div>
       <div class="final-cta-content">
@@ -566,8 +566,10 @@
     <button type="button" class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="Следующее фото">→</button>
   </dialog>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/app.js?v=scenic-1"></script>
   <script type="module" src="/hero-shadows.js"></script>
-  <script type="module" src="/water-motion.js"></script>
+  <script type="module" src="/water-motion.js?v=scenic-1"></script>
+  <script type="module" src="/photo-motion.js"></script>
+  <script type="module" src="/clouds-motion.js"></script>
 </body>
 </html>

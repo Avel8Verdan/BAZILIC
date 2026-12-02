@@ -107,6 +107,7 @@ document.querySelectorAll('[data-house-slider]').forEach((slider) => {
   const slides = PHOTO_DATA[slider.dataset.houseSlider];
   const image = slider.querySelector('.slider-main-img');
   const counter = slider.querySelector('.slider-counter');
+  const photoMotion = image.dataset.photoMotion;
   let index = 0;
 
   wireMediaTrigger(image, `Открыть фото: ${image.alt}`, () => openLightbox(slides, index));
@@ -114,6 +115,8 @@ document.querySelectorAll('[data-house-slider]').forEach((slider) => {
     button.addEventListener('click', () => {
       index = wrapIndex(index, Number(button.dataset.dir), slides.length);
       assignPhoto(image, slides[index], '(max-width: 1120px) 100vw, 56vw');
+      if (photoMotion && index === 0) image.dataset.photoMotion = photoMotion;
+      else delete image.dataset.photoMotion;
       image.setAttribute('aria-label', `Открыть фото: ${image.alt}`);
       counter.textContent = `${index + 1} / ${slides.length}`;
     });
@@ -178,6 +181,8 @@ function renderGallery(filter) {
     const image = document.createElement('img');
     const caption = document.createElement('figcaption');
     figure.className = 'gallery-item clickable-media';
+    if (item.src === 'assets/10_pool_luxury_glossy.webp') figure.dataset.waterMotion = 'pool';
+    if (item.src === 'assets/18_pool_sunset.webp') figure.dataset.waterMotion = 'pool-sunset';
     if (shapes[index]) figure.classList.add(shapes[index]);
     image.setAttribute('loading', 'lazy');
     image.setAttribute('decoding', 'async');
