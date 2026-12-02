@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 export async function prepareStaging(root, output) {
   await Promise.all(['staging', 'api'].map((directory) => mkdir(join(output, directory))));
-  await Promise.all(['theme.css', 'concept.js', 'lead.js'].map((file) => (
+  await Promise.all(['theme.css', 'theme.js', 'concept.js', 'lead.js'].map((file) => (
     copyFile(join(root, 'staging', file), join(output, 'staging', file))
   )));
   await Promise.all(['booking.php', 'leads.php'].map((file) => (
@@ -20,7 +20,9 @@ export async function prepareStaging(root, output) {
     const file = join(output, page);
     const html = await readFile(file, 'utf8');
     const scripts = page === 'index.html' ? ['<script type="module" src="/staging/lead.js"></script>'] : [];
-    await writeFile(file, html.replace('</head>', `  ${[...additions, ...scripts].join('\n  ')}\n</head>`));
+    const withTheme = html.replace(/(<link rel="stylesheet" href="\/styles\.css")/,
+      '<script src="/staging/theme.js"></script>\n  $1');
+    await writeFile(file, withTheme.replace('</head>', `  ${[...additions, ...scripts].join('\n  ')}\n</head>`));
   }
 
   const config = join(output, '.htaccess');
