@@ -2,6 +2,19 @@ Options -Indexes
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
 
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+  RewriteCond %{HTTP_HOST} ^www\.bazilic63\.ru(?::[0-9]+)?$ [NC]
+  RewriteRule ^ https://bazilic63.ru%{REQUEST_URI} [R=301,L,NE]
+
+  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+  RewriteCond %{HTTP_HOST} ^bazilic63\.ru(?::[0-9]+)?$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-HTTPS} !=1
+  RewriteRule ^ https://bazilic63.ru%{REQUEST_URI} [R=301,L,NE]
+</IfModule>
+
 <IfModule mod_mime.c>
   AddType image/avif .avif
   AddType image/webp .webp
