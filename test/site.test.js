@@ -65,7 +65,7 @@ async function initialize() {
   const firstHouseCaption = document.createElement('figcaption');
   firstHouseCaption.textContent = '  Гостиная  ';
   firstHousePhoto.append(firstHouseCaption);
-  document.querySelector('.house-showcase').append(captionFallback, firstHousePhoto);
+  document.querySelector('[data-house-slider="house2"]').closest('.house-showcase').append(captionFallback, firstHousePhoto);
   const shortGallery = document.createElement('button');
   shortGallery.dataset.openHouseGallery = 'shortGallery';
   document.body.append(shortGallery);
