@@ -34,7 +34,7 @@ function syncClouds(scene) {
   const { image, settings, visible } = scene;
   if (!visible || document.hidden || !motion.matches || !image.naturalWidth) {
     scene.clouds?.animation.pause();
-    if (scene.clouds && !motion.matches) scene.clouds.layer.hidden = true;
+    if (scene.clouds) scene.clouds.layer.hidden = !motion.matches;
     return;
   }
 
