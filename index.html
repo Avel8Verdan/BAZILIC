@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- metadata -->
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#top">К основному содержанию</a>
+  <!-- Sticky Full-Width Header -->
+  <header class="site-header" id="siteHeader">
+    <a href="#top" class="brand">
+      <svg class="brand-mark" width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 15C16 9 20.5 4 27 4C27 10.5 22 15 16 15Z" fill="currentColor"/>
+        <path d="M15 16C9 16 4 20.5 4 27C10.5 27 15 22 15 16Z" fill="currentColor"/>
+        <path d="M15 15C15 10.5 11.5 7 7 7C7 11.5 10.5 15 15 15Z" fill="currentColor" fill-opacity="0.82"/>
+        <path d="M16 16C16 20.5 19.5 24 24 24C24 19.5 20.5 16 16 16Z" fill="currentColor" fill-opacity="0.82"/>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-name">БАЗИЛИК</span>
+        <span class="brand-sub">территория приватного отдыха</span>
+      </span>
+    </a>
+
+    <nav class="main-nav" aria-label="Основная навигация">
+      <a href="#houses">Дома и интерьеры</a>
+      <a href="#spa">Бассейн и чан</a>
+      <a href="#about">О месте</a>
+      <a href="#gallery">Галерея</a>
+      <a href="#faq">Условия</a>
+      <a href="#contacts">Контакты</a>
+    </nav>
+
+    <div class="header-actions">
+      <a href="tel:+79276881500" class="header-phone">+7 (927) 688-15-00</a>
+      <button type="button" class="btn btn-outline-light" data-open-booking="">Забронировать</button>
+      <button type="button" class="burger-btn" id="burgerBtn" aria-controls="mobileNav" aria-label="Открыть меню" aria-expanded="false">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="mobile-nav-drawer" id="mobileNav" hidden>
+    <a href="#houses">Дома и интерьеры</a>
+    <a href="#spa">Бассейн и чан</a>
+    <a href="#about">О месте</a>
+    <a href="#gallery">Галерея</a>
+    <a href="#faq">Условия и FAQ</a>
+    <a href="#contacts">Контакты</a>
+    <a href="tel:+79276881500" class="mobile-nav-phone">+7 (927) 688-15-00</a>
+    <button type="button" class="btn btn-cedar" data-open-booking="">Забронировать даты</button>
+  </div>
+
+  <main id="top" tabindex="-1">
+    <!-- SECTION 1: FULL-BLEED 100VW HERO (TWO BARNHOUSES IN GOLDEN TWILIGHT) -->
+    <section class="hero">
+      <div class="hero-scene" data-phase="day">
+        <picture>
+          <source type="image/avif" srcset="/assets/responsive/01_hero_bazilic_photo-640.avif 640w, /assets/responsive/01_hero_bazilic_photo-960.avif 960w, /assets/responsive/01_hero_bazilic_photo-1080.avif 1080w" sizes="100vw" />
+          <img
+            src="/assets/responsive/01_hero_bazilic_photo-960.webp" srcset="/assets/responsive/01_hero_bazilic_photo-384.webp 384w, /assets/responsive/01_hero_bazilic_photo-640.webp 640w, /assets/responsive/01_hero_bazilic_photo-960.webp 960w, /assets/responsive/01_hero_bazilic_photo-1080.webp 1080w" sizes="100vw" width="1080" height="608" decoding="async"
+            alt="Два загородных дома БАЗИЛИКа и дорожка к ним"
+            class="hero-bg"
+            fetchpriority="high"
+          />
+        </picture>
+        <div class="hero-twilight" aria-hidden="true"></div>
+        <canvas class="hero-lights" width="1080" height="608" aria-hidden="true"></canvas>
+        <canvas class="hero-shadows" width="1080" height="608" aria-hidden="true"></canvas>
+      </div>
+      <button class="hero-evening-star" type="button" data-hero-replay aria-label="Повторить закат" disabled></button>
+
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <div class="eyebrow eyebrow-cedar">
+            <span></span>Самарская область · п. Власть Труда · КП Булгари Парк, 106
+          </div>
+          <h1>БАЗИЛИК — загородные дома у Волги</h1>
+          <p class="lead on-dark-muted">Два дома посуточно в Самарской области. Панорамные окна, открытый бассейн с подогревом, баня и чан на дровах.</p>
+          <div class="cta-row">
+            <button type="button" class="btn btn-cedar" data-open-booking="">Забронировать напрямую</button>
+            <a href="https://travel.yandex.ru/hotels/samara-oblast/bazilik#hotelOffers" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light">
+              Яндекс Путешествия ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="hero-meta" role="list">
+          <div class="hero-meta-item" role="listitem">
+            <strong>2 дома</strong>
+            <span>35 м² и 75 м² · постройка 2026 г.</span>
+          </div>
+          <div class="hero-meta-item" role="listitem">
+            <strong>2 300 м²</strong>
+            <span>закрытая территория у протоки Волги</span>
+          </div>
+          <div class="hero-meta-item" role="listitem">
+            <strong>Бассейн</strong>
+            <span>открытый с подогревом</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: FULL-WIDTH 50/50 PHILOSOPHY SPLIT -->
+    <section class="split-full bg-canvas" id="about">
+      <div class="split-copy">
+        <div class="eyebrow eyebrow-cedar"><span></span>01 · О территории</div>
+        <h2>Архитектура, природа и приватность на 23 сотках</h2>
+        <p class="lead">
+          Утром — кофе за панорамным окном с видом на протоку реки Волги, лес и Жигулёвские горы.
+          Днём — открытый бассейн с подогревом, частная пляжная зона и водные прогулки у Волги.
+          Вечером — русская баня, банный чан на дровах и обустроенная зона барбекю.
+        </p>
+        <div class="metrics-row">
+          <div class="metric">
+            <strong>от 10 000 ₽</strong>
+            <span>посуточная аренда дома</span>
+          </div>
+          <div class="metric">
+            <strong>24/7</strong>
+            <span>заезд с 14:30 · выезд до 12:00</span>
+          </div>
+          <div class="metric">
+            <strong>Можно</strong>
+            <span>с небольшими питомцами по предварительному согласованию</span>
+          </div>
+        </div>
+      </div>
+      <figure class="split-media clickable-media" data-water-motion="lake" data-lightbox-src="assets/03_house2_panoramic_lake_glossy.webp" data-lightbox-caption="Панорамный вид на озеро и Жигулёвские горы из столовой">
+        <img src="/assets/responsive/03_house2_panoramic_lake_glossy-640.webp" srcset="/assets/responsive/03_house2_panoramic_lake_glossy-384.webp 384w, /assets/responsive/03_house2_panoramic_lake_glossy-640.webp 640w, /assets/responsive/03_house2_panoramic_lake_glossy-896.webp 896w" sizes="(max-width: 1120px) 100vw, 50vw" width="896" height="1200" decoding="async" alt="Панорамный вид на озеро из окна дома БАЗИЛИК" loading="lazy" />
+        <canvas class="water-motion" width="896" height="1200" aria-hidden="true"></canvas>
+      </figure>
+    </section>
+
+    <!-- SECTION 3: HOUSE 01 (2 BEDROOMS · 35 m²) FULL-WIDTH SHOWCASE + 4-COL INTERIOR STRIP -->
+    <section class="house-showcase bg-surface" id="houses">
+      <div class="house-split">
+        <div class="house-slider" data-house-slider="house2">
+          <img
+            src="/assets/responsive/02_house2_living_dining_glossy-640.webp" srcset="/assets/responsive/02_house2_living_dining_glossy-384.webp 384w, /assets/responsive/02_house2_living_dining_glossy-640.webp 640w, /assets/responsive/02_house2_living_dining_glossy-896.webp 896w" sizes="(max-width: 1120px) 100vw, 52vw" width="896" height="1200" decoding="async"
+            alt="Дом для пары (35 м²) — гостиная и столовая"
+            class="slider-main-img"
+            loading="lazy"
+          />
+          <div class="slider-controls">
+            <button type="button" class="slider-arrow" data-dir="-1" aria-label="Предыдущее фото">←</button>
+            <span class="slider-counter">1 / 14</span>
+            <button type="button" class="slider-arrow" data-dir="1" aria-label="Следующее фото">→</button>
+          </div>
+        </div>
+
+        <div class="house-copy">
+          <div class="eyebrow eyebrow-cedar"><span></span>Дом 02 · 35 м²</div>
+          <h2>Дом для пары или семьи до четырёх гостей</h2>
+          <p><a class="text-link" href="/doma/35-m2/">Подробнее о доме 35 м²</a></p>
+          <p class="body-text">
+            Светлый барнхаус с отдельным входом, панорамными окнами на озеро, горы и лес.
+            Спальные места: <strong>1 двуспальная кровать и двуспальный диван-кровать</strong>.
+            Внутри — тёплый пол в ванной, полностью оборудованная кухня, Яндекс Станция и стиральная машина.
+          </p>
+          <div class="chips-wrap">
+            <span class="chip">35 м²</span>
+            <span class="chip">1 двуспальная кровать и двуспальный диван-кровать</span>
+            <span class="chip">Яндекс Станция · ТВ</span>
+            <span class="chip">Тёплый пол и тапочки</span>
+            <span class="chip">Плита, СВЧ, холодильник</span>
+            <span class="chip">Стиральная машина · утюг</span>
+            <span class="chip">Кофеварка</span>
+            <span class="chip">Фен</span>
+          </div>
+          <div class="price-block">
+            <strong class="price-value-accent">от 10 000 ₽ / сутки</strong>
+            <span>бассейн с подогревом, мангальная зона, Wi-Fi и парковка включены</span>
+          </div>
+          <div class="cta-row">
+            <button type="button" class="btn btn-primary" data-open-booking="Дом 02 — для пары или семьи (35 м²) — от 10 000 ₽">Забронировать дом</button>
+            <button type="button" class="btn btn-outline-dark" data-open-house-gallery="house2">Все фото дома (14)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="interior-strip-4" aria-label="Интерьеры дома для пары (35 м²)">
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/04_house2_bedroom_glossy.webp" data-lightbox-caption="Дом для пары (35 м²) — Спальня с двуспальной кроватью">
+          <img src="/assets/responsive/04_house2_bedroom_glossy-640.webp" srcset="/assets/responsive/04_house2_bedroom_glossy-384.webp 384w, /assets/responsive/04_house2_bedroom_glossy-640.webp 640w, /assets/responsive/04_house2_bedroom_glossy-896.webp 896w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="896" height="1200" decoding="async" alt="Спальня дома для пары (35 м²)" loading="lazy" />
+          <figcaption>Спальня · 1-й этаж</figcaption>
+        </figure>
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/03_house2_panoramic_lake_glossy.webp" data-lightbox-caption="Дом для пары (35 м²) — Панорамная столовая с видом на озеро">
+          <img src="/assets/responsive/03_house2_panoramic_lake_glossy-640.webp" srcset="/assets/responsive/03_house2_panoramic_lake_glossy-384.webp 384w, /assets/responsive/03_house2_panoramic_lake_glossy-640.webp 640w, /assets/responsive/03_house2_panoramic_lake_glossy-896.webp 896w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="896" height="1200" decoding="async" alt="Панорамная столовая с видом на озеро" loading="lazy" />
+          <figcaption>Столовая · Вид на озеро и горы</figcaption>
+        </figure>
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/05_house2_bathroom_glossy.webp" data-lightbox-caption="Дом для пары (35 м²) — Ванная комната с тёплым полом и стиральной машиной">
+          <img src="/assets/responsive/05_house2_bathroom_glossy-640.webp" srcset="/assets/responsive/05_house2_bathroom_glossy-384.webp 384w, /assets/responsive/05_house2_bathroom_glossy-640.webp 640w, /assets/responsive/05_house2_bathroom_glossy-896.webp 896w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="896" height="1200" decoding="async" alt="Санузел с тёплым полом и стиральной машиной" loading="lazy" />
+          <figcaption>Ванная · Тёплый пол и стиральная машина</figcaption>
+        </figure>
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/11_house2_kitchen.webp" data-lightbox-caption="Дом для пары (35 м²) — Кухня: плита, СВЧ, чайник и набор посуды">
+          <img src="/assets/responsive/11_house2_kitchen-640.webp" srcset="/assets/responsive/11_house2_kitchen-384.webp 384w, /assets/responsive/11_house2_kitchen-640.webp 640w, /assets/responsive/11_house2_kitchen-900.webp 900w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="900" height="1200" decoding="async" alt="Кухонная зона дома для пары (35 м²)" loading="lazy" />
+          <figcaption>Кухня · Плита, СВЧ, посуда</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SECTION 4: HOUSE 02 (3 BEDROOMS · 75 m²) FULL-WIDTH SHOWCASE + 4-COL INTERIOR STRIP -->
+    <section class="house-showcase bg-canvas">
+      <div class="house-split house-split-reverse">
+        <div class="house-copy">
+          <div class="eyebrow eyebrow-cedar"><span></span>Дом 01 · Для семьи и компании (до 2 семей)</div>
+          <h2>Дом с двумя спальнями для семьи</h2>
+          <p class="body-text">
+            Просторный барнхаус 75 м² со вторым светом, панорамным фасадом и приватной деревянной террасой.
+            Спальные места: <strong>1 двуспальная кровать + 2 односпальные (мезонин) + 1 диван-кровать</strong> (по запросу — доп. матрас).
+            Оснащён 2 кондиционерами, индукционной плитой, Яндекс Станцией, онлайн-кинотеатром и тёплым полом.
+          </p>
+          <div class="chips-wrap">
+            <span class="chip">75 м²</span>
+            <span class="chip">2 спальни · до 6 гостей</span>
+            <span class="chip">Второй свет и мезонин</span>
+            <span class="chip">2 кондиционера · отопление</span>
+            <span class="chip">Яндекс Станция · кинотеатр</span>
+            <span class="chip">Приватная терраса</span>
+          </div>
+          <div class="price-block">
+            <strong>от 12 900 ₽ / сутки</strong>
+            <span>бассейн с подогревом, мангальная зона, Wi-Fi и парковка включены</span>
+          </div>
+          <div class="cta-row">
+            <button type="button" class="btn btn-primary" data-open-booking="Дом 01 — с двумя спальнями для семьи (75 м²) — от 12 900 ₽">Забронировать дом</button>
+            <button type="button" class="btn btn-outline-dark" data-open-house-gallery="house3">Все фото дома (9)</button>
+          </div>
+          <p><a class="text-link" href="/doma/75-m2/">Подробнее о доме 75 м²</a></p>
+        </div>
+
+        <div class="house-slider" data-house-slider="house3">
+          <img
+            src="/assets/responsive/gallery/05_panoramic_living_area-640.webp" srcset="/assets/responsive/gallery/05_panoramic_living_area-384.webp 384w, /assets/responsive/gallery/05_panoramic_living_area-640.webp 640w, /assets/responsive/gallery/05_panoramic_living_area-960.webp 960w, /assets/responsive/gallery/05_panoramic_living_area-1440.webp 1440w" sizes="(max-width: 1120px) 100vw, 52vw" width="1800" height="2400" decoding="async"
+            alt="Дом для семьи (75 м²) — Светлая гостиная с панорамными окнами"
+            class="slider-main-img"
+            loading="lazy"
+          />
+          <div class="slider-controls">
+            <button type="button" class="slider-arrow" data-dir="-1" aria-label="Предыдущее фото">←</button>
+            <span class="slider-counter">1 / 9</span>
+            <button type="button" class="slider-arrow" data-dir="1" aria-label="Следующее фото">→</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="interior-strip-4" aria-label="Интерьеры дома для семьи (75 м²)">
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/07_house3_bedroom1_glossy.webp" data-lightbox-caption="Дом для семьи (75 м²) — Главная спальня на 1-м этаже">
+          <img src="/assets/responsive/07_house3_bedroom1_glossy-640.webp" srcset="/assets/responsive/07_house3_bedroom1_glossy-384.webp 384w, /assets/responsive/07_house3_bedroom1_glossy-640.webp 640w, /assets/responsive/07_house3_bedroom1_glossy-896.webp 896w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="896" height="1200" decoding="async" alt="Главная спальня дома для семьи (75 м²)" loading="lazy" />
+          <figcaption>Главная спальня · 1-й этаж</figcaption>
+        </figure>
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/06_house3_living_mezzanine_glossy.webp" data-lightbox-caption="Дом для семьи (75 м²) — Просторная гостиная со вторым светом и кухней">
+          <img src="/assets/responsive/06_house3_living_mezzanine_glossy-640.webp" srcset="/assets/responsive/06_house3_living_mezzanine_glossy-384.webp 384w, /assets/responsive/06_house3_living_mezzanine_glossy-640.webp 640w, /assets/responsive/06_house3_living_mezzanine_glossy-896.webp 896w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="896" height="1200" decoding="async" alt="Дом для семьи (75 м²) — гостиная, кухня и второй свет" loading="lazy" />
+          <figcaption>Гостиная и кухня · Второй свет</figcaption>
+        </figure>
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/08_house3_mezzanine_glossy.webp" data-lightbox-caption="Дом для семьи (75 м²) — Мезонин на 2-м этаже с двумя односпальными кроватями">
+          <img src="/assets/responsive/08_house3_mezzanine_glossy-640.webp" srcset="/assets/responsive/08_house3_mezzanine_glossy-384.webp 384w, /assets/responsive/08_house3_mezzanine_glossy-640.webp 640w, /assets/responsive/08_house3_mezzanine_glossy-960.webp 960w, /assets/responsive/08_house3_mezzanine_glossy-1200.webp 1200w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="1200" height="896" decoding="async" alt="Спальня в мезонине под крышей" loading="lazy" />
+          <figcaption>Мезонин · 2-й этаж</figcaption>
+        </figure>
+        <figure class="strip-card clickable-media" data-lightbox-src="assets/09_house3_terrace_glossy.webp" data-lightbox-caption="Дом для семьи (75 м²) — Приватная терраса с видом на озеро">
+          <img src="/assets/responsive/09_house3_terrace_glossy-640.webp" srcset="/assets/responsive/09_house3_terrace_glossy-384.webp 384w, /assets/responsive/09_house3_terrace_glossy-640.webp 640w, /assets/responsive/09_house3_terrace_glossy-896.webp 896w" sizes="(max-width: 720px) 82vw, (max-width: 1120px) 50vw, 25vw" width="896" height="1200" decoding="async" alt="Терраса дома для семьи (75 м²)" loading="lazy" />
+          <figcaption>Приватная терраса · Вид на озеро</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SECTION 5: DARK BASIL FULL-WIDTH SPA (POOL + WOOD-FIRED BATH TUB) -->
+    <section class="spa-section bg-dark-basil" id="spa">
+      <div class="section-head-full">
+        <div>
+          <div class="eyebrow eyebrow-cedar"><span></span>03 · Вода, тепло и здоровье</div>
+          <h2 class="on-dark">Подогреваемый бассейн, баня и банный чан</h2>
+        </div>
+        <p class="body-text on-dark-muted max-440">
+          Открытый бассейн с подогревом доступен гостям в сезон его работы. Русскую баню и банный чан можно заказать при бронировании. <a class="dark-text-link" href="/basseyn-i-banya/">Условия посещения</a>.
+        </p>
+      </div>
+
+      <div class="spa-strip-2">
+        <article class="spa-card">
+          <figure class="spa-media clickable-media" data-water-motion="pool" data-lightbox-src="assets/10_pool_luxury_glossy.webp" data-lightbox-caption="Открытый бассейн с подогревом и шезлонгами">
+            <img src="/assets/responsive/10_pool_luxury_glossy-640.webp" srcset="/assets/responsive/10_pool_luxury_glossy-384.webp 384w, /assets/responsive/10_pool_luxury_glossy-640.webp 640w, /assets/responsive/10_pool_luxury_glossy-960.webp 960w, /assets/responsive/10_pool_luxury_glossy-1200.webp 1200w" sizes="(max-width: 1120px) 100vw, 50vw" width="1200" height="896" decoding="async" alt="Открытый бассейн с подогревом БАЗИЛИК" loading="lazy" />
+            <canvas class="water-motion" width="1200" height="896" aria-hidden="true"></canvas>
+          </figure>
+          <div class="spa-caption">
+            <span class="eyebrow-inline">Включено в проживание</span>
+            <h3>Открытый бассейн с подогревом</h3>
+            <p>Чистая тёплая вода комфортной температуры, шезлонги, зонты от солнца и мягкая вечерняя подсветка.</p>
+          </div>
+        </article>
+
+        <article class="spa-card">
+          <figure class="spa-media clickable-media" data-lightbox-src="assets/15_spa_bathtube.webp" data-lightbox-caption="Банный чан на дровах под открытым небом">
+            <img src="/assets/responsive/15_spa_bathtube-640.webp" srcset="/assets/responsive/15_spa_bathtube-384.webp 384w, /assets/responsive/15_spa_bathtube-640.webp 640w, /assets/responsive/15_spa_bathtube-960.webp 960w, /assets/responsive/15_spa_bathtube-1050.webp 1050w" sizes="(max-width: 1120px) 100vw, 50vw" width="1050" height="1400" decoding="async" alt="Банный чан на дровах БАЗИЛИК" loading="lazy" />
+          </figure>
+          <div class="spa-caption">
+            <span class="eyebrow-inline">Банный комплекс</span>
+            <h3>Банный чан на дровах, русская баня (под заказ)</h3>
+            <p>Живой огонь, аромат хвои и горячий пар под открытым небом — идеальный ритуал после прогулки у Волги.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 6: AMENITIES + FULL-BLEED FILTERABLE GALLERY -->
+    <section class="territory-section bg-canvas" id="gallery">
+      <div class="padded-full">
+        <div class="eyebrow eyebrow-cedar"><span></span>04 · Инфраструктура и сценарии отдыха</div>
+        <h2>Продумано для семейного и активного отдыха</h2>
+
+        <div class="amenities-grid">
+          <article class="amenity-tile">
+            <span class="tile-num">01</span>
+            <h3>Барбекю и пикник</h3>
+            <p>Максимально обустроенная мангальная зона с навесом, местом для пикника и всем необходимым для ужина на углях.</p>
+          </article>
+          <article class="amenity-tile">
+            <span class="tile-num">02</span>
+            <h3>Частный пляж и вода</h3>
+            <p>Выход к озеру и Волге, частная пляжная зона с шезлонгами, SUP-борды, водные прогулки и рыбалка.</p>
+          </article>
+          <article class="amenity-tile">
+            <span class="tile-num">03</span>
+            <h3>Комфорт для детей</h3>
+            <p>Уличная площадка, игровая комната, детская кровать, манеж, коляска и стульчик по запросу.</p>
+          </article>
+          <article class="amenity-tile">
+            <span class="tile-num">04</span>
+            <h3>Спорт и сервис 24/7</h3>
+            <p>Волейбол, футбол, бадминтон, прокат велосипедов и SUP-бордов, настольные игры, отчётные документы.</p>
+          </article>
+        </div>
+
+        <div class="gallery-toolbar">
+          <div>
+            <div class="eyebrow eyebrow-cedar"><span></span>05 · Фотогалерея</div>
+            <h3>Атмосфера в деталях</h3>
+          </div>
+          <div class="filter-pills" role="group" aria-label="Фильтр галереи">
+            <button type="button" class="filter-pill is-active" data-filter="all" aria-pressed="true" aria-controls="galleryGrid">Все фото</button>
+            <button type="button" class="filter-pill" data-filter="house2" aria-pressed="false" aria-controls="galleryGrid">Дом для пары (35 м²)</button>
+            <button type="button" class="filter-pill" data-filter="house3" aria-pressed="false" aria-controls="galleryGrid">Дом для семьи (75 м²)</button>
+            <button type="button" class="filter-pill" data-filter="territory" aria-pressed="false" aria-controls="galleryGrid">Бассейн и природа</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="gallery-fullbleed" id="galleryGrid"></div>
+    </section>
+
+    <!-- SECTION 7: VERIFIED GUEST REVIEWS + EXACT RULES & FAQ -->
+    <section class="reviews-faq bg-surface" id="faq">
+      <div class="padded-full">
+        <div class="section-head-inline">
+          <div>
+            <div class="eyebrow eyebrow-cedar"><span></span>Отзывы гостей</div>
+            <h2>Что отмечают гости БАЗИЛИКа</h2>
+          </div>
+          <a href="https://travel.yandex.ru/hotels/samara-oblast/bazilik/reviews/" target="_blank" rel="noopener noreferrer" class="btn btn-outline-dark">
+            Отзывы в Яндекс Путешествиях ↗
+          </a>
+        </div>
+
+        <div class="reviews-grid reviews-grid-3">
+          <article class="review-card"><h3>Бассейн и выход к Волге</h3><p>Гости отмечают ухоженную территорию, шезлонги и возможность искупаться в бассейне с подогревом.</p></article>
+          <article class="review-card"><h3>Поездки с семьёй</h3><p>Семьи, которые останавливались в большом доме, отмечают удобство кухни, мангальной зоны и связи с администратором.</p></article>
+          <article class="review-card"><h3>Тишина за городом</h3><p>В отзывах описывают спокойный отдых и чистоту территории.</p></article>
+        </div>
+
+        <div class="faq-split">
+          <div class="rules-col">
+            <div class="eyebrow eyebrow-cedar"><span></span>Условия бронирования</div>
+            <h3>Условия проживания</h3>
+            <p class="body-text">Уточните правила и стоимость на выбранные даты у администратора или в канале бронирования.</p>
+            <dl class="rules-list">
+              <div><dt>Заезд / Выезд</dt><dd>заезд по условиям брони · выезд до 12:00</dd></div>
+              <div><dt>Заселение</dt><dd>ускоренная регистрация (без стойки)</dd></div>
+              <div><dt>Питомцы</dt><dd>можно с кошками и собаками (больших размеров — по предварительному согласованию)</dd></div>
+                            <div><dt>Курение и мероприятия</dt><dd>уточните правила у администратора заранее</dd></div>
+              <div><dt>Документы</dt><dd>предоставляем отчётные документы</dd></div>
+            </dl>
+          </div>
+
+          <div class="accordion" id="faqAccordion">
+            <details open>
+              <summary>Что есть внутри каждого дома?</summary>
+              <p>Полноценная кухня (электрическая плита, СВЧ, холодильник, чайник, кофеварка, питьевая вода, набор посуды), Яндекс Станция, телевизор с онлайн-кинотеатром, Wi-Fi, тёплый пол в ванной, тапочки, фен, туалетные принадлежности, стиральная машина, утюг и гладильная доска.</p>
+            </details>
+            <details>
+              <summary>Есть ли подогреваемый бассейн и зона для детей?</summary>
+              <p>На территории есть открытый бассейн с подогревом. Уточните, работает ли он в ваши даты. Для отдыха с детьми есть уличная площадка, детская кроватка предоставляется по запросу.</p>
+            </details>
+            <details>
+              <summary>Можно ли приехать с питомцами или отметить праздник?</summary>
+              <p>Сообщите о питомце или планах на семейный праздник до бронирования. Администратор подтвердит условия для вашего состава гостей и даты.</p>
+            </details>
+            <details>
+              <summary>Как забронировать — напрямую или через Яндекс Путешествия?</summary>
+              <p>Оба варианта доступны: можно оставить быструю заявку напрямую администратору в WhatsApp / по телефону +7 (927) 688-15-00 или оформить онлайн-бронирование в Яндекс Путешествиях. Предоставляем отчётные документы.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 8: FULL-WIDTH 50/50 LOCATION + YANDEX MAP LINK & VK -->
+    <section class="split-full bg-canvas" id="contacts">
+      <div class="split-copy">
+        <div class="eyebrow eyebrow-cedar"><span></span>08 · Расположение и контакты</div>
+        <h2>Власть Труда · Булгари Парк, 106</h2>
+        <p class="lead">
+          Самарская область, Волжский район, сельское поселение Курумоч, посёлок Власть Труда, коттеджный посёлок «Булгари Парк», 106.
+        </p>
+        <p class="body-text">
+          <strong>Телефон и WhatsApp:</strong> <a href="tel:+79276881500" class="text-link">+7 (927) 688-15-00</a> · <a href="https://wa.me/79276881500" target="_blank" rel="noopener noreferrer" class="text-link">WhatsApp</a><br />
+          <strong>Мессенджеры и соцсети:</strong> <span>MAX (по номеру +7 927 688-15-00)</span> · <a href="https://t.me/+79276881500" target="_blank" rel="noopener noreferrer" class="text-link">Telegram</a> · <a href="https://vk.ru/bazilik_106" target="_blank" rel="noopener noreferrer" class="text-link">ВКонтакте</a><br />
+          <strong>Режим работы:</strong> ежедневно, круглосуточно · Координаты: 53.438473, 50.048846
+        </p>
+        <div class="cta-row">
+          <a href="https://yandex.ru/maps/org/bazilik/114920761862/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Маршрут в Яндекс Картах</a>
+          <a href="/kak-dobratsya/" class="btn btn-outline-dark">Как добраться</a>
+        </div>
+      </div>
+      <figure class="split-media clickable-media" data-lightbox-src="assets/19_location_view.webp" data-lightbox-caption="БАЗИЛИК — КП Булгари Парк, 106, Самарская область">
+        <img src="/assets/responsive/19_location_view-640.webp" srcset="/assets/responsive/19_location_view-384.webp 384w, /assets/responsive/19_location_view-640.webp 640w, /assets/responsive/19_location_view-900.webp 900w" sizes="(max-width: 1120px) 100vw, 50vw" width="900" height="1200" decoding="async" alt="БАЗИЛИК в коттеджном посёлке Булгари Парк" loading="lazy" />
+      </figure>
+    </section>
+
+    <!-- SECTION 9: FULL-BLEED FINAL CTA -->
+    <section class="final-cta">
+      <img src="/assets/responsive/20_final_cta_bg-960.webp" srcset="/assets/responsive/20_final_cta_bg-384.webp 384w, /assets/responsive/20_final_cta_bg-640.webp 640w, /assets/responsive/20_final_cta_bg-960.webp 960w, /assets/responsive/20_final_cta_bg-1200.webp 1200w" sizes="100vw" width="1200" height="1600" decoding="async" alt="Озеро и Жигулёвские горы рядом с БАЗИЛИК" class="final-cta-bg" loading="lazy" />
+      <div class="final-cta-scrim" aria-hidden="true"></div>
+      <div class="final-cta-content">
+        <svg class="brand-mark" width="40" height="40" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M16 15C16 9 20.5 4 27 4C27 10.5 22 15 16 15Z" fill="#F7F4EE"/>
+          <path d="M15 16C9 16 4 20.5 4 27C10.5 27 15 22 15 16Z" fill="#F7F4EE"/>
+          <path d="M15 15C15 10.5 11.5 7 7 7C7 11.5 10.5 15 15 15Z" fill="#F7F4EE" fill-opacity="0.82"/>
+          <path d="M16 16C16 20.5 19.5 24 24 24C24 19.5 20.5 16 16 16Z" fill="#F7F4EE" fill-opacity="0.82"/>
+        </svg>
+        <h2 class="on-dark">Ваш приватный отдых начинается здесь</h2>
+        <p class="lead on-dark-muted">Выберите один из двух домов или уточните условия аренды всей территории.</p>
+        <div class="cta-row">
+          <button type="button" class="btn btn-cedar" data-open-booking="">Забронировать напрямую</button>
+          <a href="https://travel.yandex.ru/hotels/samara-oblast/bazilik#hotelOffers" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light">Проверить даты на Яндексе ↗</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="site-footer bg-dark-basil">
+    <div class="footer-brand">
+      <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 15C16 9 20.5 4 27 4C27 10.5 22 15 16 15Z" fill="#F7F4EE"/>
+        <path d="M15 16C9 16 4 20.5 4 27C10.5 27 15 22 15 16Z" fill="#F7F4EE"/>
+        <path d="M15 15C15 10.5 11.5 7 7 7C7 11.5 10.5 15 15 15Z" fill="#F7F4EE" fill-opacity="0.82"/>
+        <path d="M16 16C16 20.5 19.5 24 24 24C24 19.5 20.5 16 16 16Z" fill="#F7F4EE" fill-opacity="0.82"/>
+      </svg>
+      <span>БАЗИЛИК · © 2026</span>
+    </div>
+    <p class="footer-address">п. Власть Труда, КП «Булгари Парк», 106 · <a href="tel:+79276881500">+7 (927) 688-15-00</a></p>
+    <div class="footer-links">
+      <a href="/doma/">Сравнить дома</a>
+      <a href="/basseyn-i-banya/">Бассейн и баня</a>
+      <a href="/kak-dobratsya/">Как добраться</a>
+      <a href="https://travel.yandex.ru/hotels/samara-oblast/bazilik/" target="_blank" rel="noopener noreferrer">Яндекс Путешествия</a>
+      <a href="https://yandex.ru/maps/org/bazilik/114920761862/" target="_blank" rel="noopener noreferrer">Яндекс Карты</a>
+      <a href="https://vk.ru/bazilik_106" target="_blank" rel="noopener noreferrer">ВКонтакте</a>
+    </div>
+  </footer>
+
+  <!-- Mobile Sticky Bottom Booking Bar -->
+  <div class="mobile-sticky-bar">
+    <div>
+      <strong>от 10 000 ₽</strong>
+      <span>цена зависит от дат</span>
+    </div>
+    <button type="button" class="btn btn-cedar" data-open-booking="">Забронировать</button>
+  </div>
+
+  <!-- BOOKING MODAL -->
+  <dialog class="booking-dialog" id="bookingDialog" aria-labelledby="bookingTitle">
+    <div class="booking-box">
+      <div class="booking-top">
+        <div class="eyebrow eyebrow-cedar"><span></span>Заявка на бронирование</div>
+        <button type="button" class="dialog-close" id="closeBooking" aria-label="Закрыть">✕</button>
+      </div>
+      <h2 id="bookingTitle">Забронировать дом</h2>
+      <p class="body-small">Время заезда подтвердит администратор. Выезд до 12:00. Выберите даты для связи в WhatsApp или проверки доступности в Яндекс Путешествиях.</p>
+
+      <form id="bookingForm" class="booking-form" method="post">
+        <label class="field">
+          <span>Выбранный дом</span>
+          <select name="house" id="bookingHouse">
+            <option value="Дом 02 — для пары или семьи (35 м²) — от 10 000 ₽">Дом 02 — для пары или семьи (35 м²) — от 10 000 ₽ / сутки</option>
+            <option value="Дом 01 — с двумя спальнями для семьи (75 м²) — от 12 900 ₽" selected>Дом 01 — с двумя спальнями для семьи (75 м²) — от 12 900 ₽ / сутки</option>
+            <option value="Оба дома (вся территория 2 300 м²)">Оба дома — аренда всей территории 2 300 м²</option>
+          </select>
+        </label>
+
+        <div class="field-row-2">
+          <label class="field">
+            <span>Дата заезда</span>
+            <input type="date" name="checkin" required />
+          </label>
+          <label class="field">
+            <span>Выезд (до 12:00)</span>
+            <input type="date" name="checkout" required />
+          </label>
+        </div>
+
+        <div class="addons-field">
+          <span class="field-label">Добавить к бронированию</span>
+          <div class="addon-chips">
+            <label class="addon-chip"><input type="checkbox" name="addon" value="Банный чан на дровах" /><span>Банный чан</span></label>
+            <label class="addon-chip"><input type="checkbox" name="addon" value="Русская баня (под заказ)" /><span>Русская баня (под заказ)</span></label>
+            <label class="addon-chip"><input type="checkbox" name="addon" value="Детская кроватка" /><span>Детская кроватка</span></label>
+            <label class="addon-chip"><input type="checkbox" name="addon" value="Проживание с питомцем" /><span>С питомцем</span></label>
+            <label class="addon-chip"><input type="checkbox" name="addon" value="Отчётные документы" /><span>Отчётные документы</span></label>
+          </div>
+        </div>
+
+        <div class="field-row-2">
+          <label class="field">
+            <span>Ваше имя</span>
+            <input type="text" name="guestName" autocomplete="name" maxlength="80" placeholder="Анна" required />
+          </label>
+          <label class="field">
+            <span>Телефон</span>
+            <input type="tel" name="phone" autocomplete="tel" maxlength="30" placeholder="+7 (927) 000-00-00" required />
+          </label>
+        </div>
+
+        <p class="body-small">Проверьте заявку перед переходом в WhatsApp. Мессенджер откроется с заполненным сообщением, которое вы сможете отправить администратору.</p>
+        <div class="cta-row">
+          <button type="submit" class="btn btn-primary btn-full" disabled>Сформировать заявку в WhatsApp</button>
+          <a href="https://travel.yandex.ru/hotels/samara-oblast/bazilik#hotelOffers" target="_blank" rel="noopener noreferrer" class="btn btn-outline-dark btn-full">
+            Забронировать онлайн на Яндекс Путешествиях ↗
+          </a>
+        </div>
+      </form>
+
+      <div id="bookingSuccess" class="booking-success" hidden>
+        <h3>Заявка готова к отправке</h3>
+        <p id="bookingSummaryText"></p>
+        <div class="cta-row">
+          <a id="waSendLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Отправить в WhatsApp</a>
+          <a href="tel:+79276881500" class="btn btn-outline-dark">Позвонить +7 (927) 688-15-00</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- FULLSCREEN LIGHTBOX -->
+  <dialog class="lightbox-dialog" id="lightboxDialog" aria-label="Просмотр фотографии">
+    <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Закрыть">✕</button>
+    <button type="button" class="lightbox-nav lightbox-prev" id="lightboxPrev" aria-label="Предыдущее фото">←</button>
+    <figure class="lightbox-stage">
+      <img id="lightboxImg" alt="" />
+      <figcaption id="lightboxCaption"></figcaption>
+    </figure>
+    <button type="button" class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="Следующее фото">→</button>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/hero-shadows.js"></script>
+  <script type="module" src="/water-motion.js"></script>
+</body>
+</html>

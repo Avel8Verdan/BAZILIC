@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate": ["app.js", "booking.js", "gallery-layout.js"],
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": { "configFile": "vitest.config.js", "related": false },
+  "concurrency": 4,
+  "timeoutMS": 10000,
+  "timeoutFactor": 4,
+  "reporters": ["progress", "clear-text", "json", "html"],
+  "ignorePatterns": [".figma", "assets/*", "!assets/responsive", "assets/responsive/*", "!assets/responsive/manifest.js", "dist", "reports", "*.mp4"]
+}
