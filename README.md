@@ -48,3 +48,9 @@ npm run preview
 4. Для возврата восстановить сохранённую папку сайта из резервной копии и проверить состояние домена в панели.
 
 При первой публикации проверены TLS, перенаправления, все шесть страниц карты сайта, `robots.txt`, защитные заголовки, выдача AVIF и ответ 404. [Перенаправления Timeweb](https://timeweb.com/ru/docs/virtualnyj-hosting/fajl-htaccess/tipovye-perenapravleniya/) · [Установка SSL](https://timeweb.com/ru/docs/ssl-sertifikaty/zakaz-ustanovka-i-prodlenie-ssl/)
+
+## Стейджинг
+
+`npm run build:staging` собирает отдельный `dist-staging/` для `staging.bazilic63.ru`. Для локального просмотра используйте `php -S 127.0.0.1:4184 -t dist-staging`. На Timeweb эта сборка размещается в `~/bazilic-staging/public_html`. Она содержит монохромную тему, поп-ап «Уточнить свободные даты» и отдельный серверный маршрут заявки. Стейджинг закрыт для индексации. Для приёма реальных заявок нужны доверенный HTTPS и настроенные каналы доставки.
+
+[Подключение Telegram и Google Таблиц](staging/server/README.md)

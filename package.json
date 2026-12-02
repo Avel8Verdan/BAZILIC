@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node tools/build.mjs",
+    "build:staging": "node tools/build.mjs --staging",
     "preview": "node tools/preview.mjs",
     "test": "vitest run",
     "test:mutation": "stryker run",
