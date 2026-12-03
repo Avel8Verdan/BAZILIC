@@ -20,7 +20,7 @@ export async function prepareStaging(root, output) {
     const file = join(output, page);
     const html = await readFile(file, 'utf8');
     const scripts = page === 'index.html' ? ['<script type="module" src="/staging/lead.js"></script>'] : [];
-    const withTheme = html.replace(/(<link rel="stylesheet" href="\/styles\.css(?:\?[^"]*)?")/,
+    const withTheme = html.replace(/<meta name="robots"[^>]*>\s*/, '').replace(/(<link rel="stylesheet" href="\/styles\.css")/,
       '<script src="/staging/theme.js"></script>\n  $1');
     await writeFile(file, withTheme.replace('</head>', `  ${[...additions, ...scripts].join('\n  ')}\n</head>`));
   }

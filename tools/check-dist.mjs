@@ -63,6 +63,9 @@ async function checkLocal(value, pagePath, source) {
   }
   const target = await stat(join(dist, decodeURIComponent(url.pathname))).catch(() => null);
   assert.ok(target?.isFile(), `${source} → ${value}`);
+  if (/\.(?:css|js|avif|webp|png|jpe?g|woff2|svg)$/.test(url.pathname) && value.startsWith('/')) {
+    assert.match(url.searchParams.get('v') ?? '', /^[a-f0-9]{16}$/, `${source} → ${value}: asset version`);
+  }
 }
 
 for (const [path, document] of pages) {

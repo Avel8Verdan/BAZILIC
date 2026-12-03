@@ -1,0 +1,27 @@
+name: Быстрая правка БАЗИЛИКа
+description: Точечное изменение фото, текста или блока
+title: 'БАЗИЛИК БЫСТРО | '
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Страница и блок
+      placeholder: '/doma/75-m2/ · главное фото'
+    validations:
+      required: true
+  - type: textarea
+    id: replacement
+    attributes:
+      label: Что изменить
+      description: Укажите текущий текст или фото и нужную замену. Используйте материалы, которые можно публиковать в репозитории.
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Среда для проверки
+      options:
+        - Стейджинг
+        - Боевой сайт
+    validations:
+      required: true
