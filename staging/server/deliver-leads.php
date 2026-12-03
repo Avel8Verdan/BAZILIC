@@ -55,6 +55,9 @@ function bazilic_deliver(string $channel, ?array $config, array $lead, callable 
         $lead['checkin'] . ' — ' . $lead['checkout'],
         $lead['name'] . ' · ' . $lead['phone'],
     ];
+    if (($lead['contactMethod'] ?? null) === 'callback') {
+        $lines[] = 'Способ связи: перезвонить';
+    }
     if ($lead['addons'] !== []) {
         $lines[] = implode(', ', $lead['addons']);
     }

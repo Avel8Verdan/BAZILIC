@@ -14,6 +14,7 @@ function doPost(event) {
     const fields = ['requestId', 'receivedAt', 'house', 'checkin', 'checkout', 'name', 'phone'];
     if (!lead || fields.some((field) => typeof lead[field] !== 'string')
       || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(lead.requestId)
+      || (lead.contactMethod !== undefined && !['message', 'callback'].includes(lead.contactMethod))
       || !Array.isArray(lead.addons) || lead.addons.some((addon) => typeof addon !== 'string')) {
       return respond(false);
     }
@@ -34,6 +35,21 @@ function doPost(event) {
 
       const row = fields.map((field) => literalCell(lead[field]));
       row.push(literalCell(lead.addons.join(', ')));
+      const contactHeading = 'Способ связи';
+      const lastColumn = sheet.getLastColumn();
+      const headings = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
+      let contactColumn = headings.indexOf(contactHeading, row.length) + 1;
+      if (contactColumn === 0) {
+        contactColumn = lastColumn + 1;
+        if (contactColumn > sheet.getMaxColumns()) {
+          sheet.insertColumnsAfter(lastColumn, 1);
+        }
+        sheet.getRange(1, contactColumn).setValue(contactHeading);
+      }
+      while (row.length < contactColumn) {
+        row.push('');
+      }
+      row[contactColumn - 1] = lead.contactMethod === 'callback' ? 'Перезвонить' : '';
       sheet.getRange(count + 2, 1, 1, row.length).setNumberFormat('@').setValues([row]);
       SpreadsheetApp.flush();
       return respond(true);
