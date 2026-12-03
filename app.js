@@ -239,6 +239,9 @@ document.querySelectorAll('[data-open-booking]').forEach((button) => {
 document.getElementById('closeBooking').addEventListener('click', () => bookingDialog.close());
 closeOnBackdrop(bookingDialog);
 bookingDialog.addEventListener('close', () => {
+  bookingForm.reset();
+  guestName.setCustomValidity('');
+  phone.setCustomValidity('');
   whatsappLink.removeAttribute('href');
   bookingSummary.textContent = '';
 });

@@ -182,7 +182,6 @@ function footer() {
 function render(page) {
   const [motion] = Object.keys(page.motion);
   const motionScript = motion === 'cloud-motion' ? 'clouds-motion.js' : `${motion}.js`;
-  const motionVersion = motion === 'water-motion' ? '?v=scenic-1' : '';
   return `<!doctype html>
 <html lang="ru">
 <head>
@@ -190,8 +189,8 @@ function render(page) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 ${metadata(page)}
   <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
-  <link rel="stylesheet" href="/styles.css?v=scenic-1" />
-  <script type="module" src="/${motionScript}${motionVersion}"></script>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="module" src="/${motionScript}"></script>
 </head>
 <body class="landing-page">
 ${header()}

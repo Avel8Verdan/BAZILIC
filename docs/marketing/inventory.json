@@ -1,0 +1,57 @@
+{
+  "inventoryVersion": 1,
+  "observedOn": "2026-12-03",
+  "checkedRoutes": ["/", "/doma/", "/doma/35-m2/", "/doma/75-m2/", "/basseyn-i-banya/", "/kak-dobratsya/"],
+  "evidence": [
+    {
+      "id": "production-browser-load",
+      "origin": "https://bazilic63.ru",
+      "scope": "six checked routes on fresh Chrome profile before interaction",
+      "httpStatus": 200,
+      "attemptedThirdPartyOrigins": [],
+      "cookieNames": [],
+      "localStorageKeys": [],
+      "sessionStorageKeys": []
+    },
+    {
+      "id": "staging-browser-load",
+      "origin": "https://staging.bazilic63.ru",
+      "scope": "six checked routes on fresh Chrome profile before interaction",
+      "httpStatus": 200,
+      "attemptedThirdPartyOrigins": [],
+      "cookieNames": [],
+      "localStorageKeys": [],
+      "sessionStorageKeys": []
+    },
+    {
+      "id": "staging-theme-selection",
+      "origin": "https://staging.bazilic63.ru",
+      "path": "/",
+      "scope": "after selecting dark theme",
+      "attemptedThirdPartyOrigins": [],
+      "cookieNames": [],
+      "localStorageKeys": ["bazilic-theme"],
+      "sessionStorageKeys": [],
+      "purpose": "remember appearance preference"
+    }
+  ],
+  "publicHeaderSamples": [
+    {"mode": "production", "path": "/", "method": "HEAD", "status": 200, "cacheControl": "public, max-age=0, must-revalidate", "setCookieObserved": false, "connectSrc": "none"},
+    {"mode": "production", "path": "/styles.css?v=scenic-1", "method": "HEAD", "status": 200, "cacheControl": "max-age=31536000", "setCookieObserved": false},
+    {"mode": "production", "path": "/assets/responsive/01_hero_bazilic_photo-640.webp", "method": "HEAD", "status": 200, "cacheControl": "max-age=31536000", "setCookieObserved": false},
+    {"mode": "staging", "path": "/", "method": "HEAD", "status": 200, "cacheControl": "public, max-age=0, must-revalidate", "setCookieObserved": false, "connectSrc": "self", "robots": "noindex, nofollow"},
+    {"mode": "staging", "path": "/api/booking.php", "method": "HEAD", "status": 405, "cacheControl": "no-store", "setCookieObserved": false}
+  ],
+  "observableActions": {
+    "production": {"renderedPages": 6, "bookingOutcome": "whatsapp_handoff_only", "collector": "absent"},
+    "staging": {"renderedPages": 6, "bookingOutcome": "durable_queue_receipt_if_configured", "collector": "absent"},
+    "outsideSite": ["phone", "whatsapp", "telegram", "vk", "yandex_travel", "yandex_maps", "rzd", "s7"]
+  },
+  "plannedMeasurement": {
+    "enabled": false,
+    "trackingCookies": false,
+    "externalPixels": false,
+    "analyticsProvidersConnected": false,
+    "events": ["page_view", "booking_opened", "booking_review_ready", "outbound_click", "lead_accepted"]
+  }
+}

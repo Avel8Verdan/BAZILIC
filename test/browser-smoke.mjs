@@ -3,10 +3,12 @@ import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const siteUrl = process.argv[2];
-assert(siteUrl, 'Supply a preview URL as the first argument');
+const stagingUrl = process.argv[3];
+assert(siteUrl, 'Supply a production preview URL, followed optionally by a staging preview URL');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const viewports = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
 
 function check(value, description) {
   assert(value, description);
@@ -16,8 +18,168 @@ async function waitForDialog(page, id, open) {
   await page.waitForFunction(([selector, open]) => document.querySelector(selector).open === open, [id, open]);
 }
 
+async function assertBookingCleared(page) {
+  await page.waitForFunction(() => !document.getElementById('waSendLink').hasAttribute('href'));
+  assert.equal(await page.locator('#bookingForm [name=guestName]').inputValue(), '');
+  assert.equal(await page.locator('#bookingForm [name=phone]').inputValue(), '');
+}
+
+async function assertPhotoOrder(page, section, photo, copy) {
+  const block = page.locator(section);
+  const [image, description] = await Promise.all([
+    block.locator(photo).boundingBox(),
+    block.locator(copy).boundingBox(),
+  ]);
+  check(image?.width && description?.width, `${section}: photo and description are visible`);
+  if (page.viewportSize().width > 1120) {
+    check(image.x + image.width <= description.x + 1, `${section}: photo is on the left`);
+  } else {
+    check(image.y + image.height <= description.y + 1, `${section}: photo is above the description`);
+  }
+}
+
+async function assertLandings(page, baseUrl) {
+  for (const path of ['/doma/', '/doma/35-m2/', '/doma/75-m2/', '/basseyn-i-banya/', '/kak-dobratsya/']) {
+    assert.equal((await page.goto(new URL(path, baseUrl).href)).status(), 200, path);
+    await assertPhotoOrder(page, '.landing-hero', '.landing-media', ':scope > div');
+    await page.locator('.landing-photo').evaluate((image) => image.decode());
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), `https://bazilic63.ru${path}`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path}: fits viewport`);
+  }
+}
+
+async function assertScenicMotion(page) {
+  const landscape = page.locator('#about');
+  const photo = landscape.locator('.split-media img');
+  const running = (image) => image.getAnimations().some((animation) => animation.playState === 'running');
+  check(!(await photo.evaluate(running)), 'Below-fold photo does not animate before scrolling');
+  await photo.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('#about [data-photo-motion-visible]') !== null);
+  check(await photo.evaluate(running), 'Visible landscape starts slow camera movement');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  check(!(await photo.evaluate(running)), 'Reduced motion disables camera movement');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const pool = page.locator('#spa [data-water-motion=pool]');
+  await pool.scrollIntoViewIfNeeded();
+  await pool.locator('img').evaluate((image) => image.decode());
+  const waterAlpha = ([x, y]) => document.querySelector('#spa [data-water-motion=pool] canvas')
+    .getContext('2d').getImageData(x, y, 1, 1).data[3];
+  await page.waitForFunction((point) => document.querySelector('#spa [data-water-motion=pool] canvas')
+    .getContext('2d').getImageData(...point, 1, 1).data[3] > 15, [500, 400]);
+  assert.equal(await page.evaluate(waterAlpha, [100, 100]), 0, 'Water motion stays inside the pool');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForFunction((point) => document.querySelector('#spa [data-water-motion=pool] canvas')
+    .getContext('2d').getImageData(...point, 1, 1).data[3] === 0, [500, 400]);
+
+  const sky = page.locator('#contacts [data-cloud-motion]');
+  await sky.scrollIntoViewIfNeeded();
+  const clouds = sky.locator('.cloud-motion');
+  await clouds.waitFor({ state: 'visible' });
+  const cloudPhoto = clouds.locator('img');
+  check(await cloudPhoto.evaluate(running), 'Clouds move when their photo is visible');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForFunction(() => document.querySelector('#contacts .cloud-motion img').getAnimations()
+    .every((animation) => animation.playState === 'paused'));
+}
+
+async function assertDuskReplay(page) {
+  const phase = page.locator('.hero-scene');
+  const replay = page.locator('[data-hero-replay]');
+  await page.waitForFunction(() => document.querySelector('.hero-scene').dataset.phase === 'night');
+  assert.equal(await replay.isEnabled(), true, 'The replay star appears at night');
+  await replay.click();
+  await page.waitForFunction(() => document.querySelector('.hero-scene').dataset.phase === 'dusk');
+  assert.equal(await replay.isEnabled(), false, 'Dusk plays once until completion');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  assert.equal(await phase.getAttribute('data-phase'), 'day', 'Reduced motion starts with a still daylight photo');
+  assert.equal(await replay.isEnabled(), false);
+}
+
+async function assertStagingBooking(page) {
+  const requests = [];
+  await page.route('**/api/booking.php', async (route) => {
+    const request = route.request();
+    assert.equal(request.method(), 'POST');
+    requests.push(request.postDataJSON());
+    if (requests.length === 1) {
+      await route.fulfill({ status: 503, json: { ok: false, error: 'unavailable' } });
+    } else {
+      await route.fulfill({ status: 202, json: { ok: true, status: 'accepted' } });
+    }
+  });
+  const popupTrigger = page.getByRole('button', { name: /Уточнить свободные даты/ });
+  const popup = page.locator('#availabilityDialog');
+  assert.equal(await popup.evaluate((dialog) => dialog.open), false);
+  await popupTrigger.click();
+  await waitForDialog(page, '#availabilityDialog', true);
+  await popup.getByRole('button', { name: 'Закрыть' }).click();
+  await waitForDialog(page, '#availabilityDialog', false);
+  await popupTrigger.click();
+  await popup.getByRole('button', { name: 'Выбрать дом и даты' }).click();
+  await waitForDialog(page, '#availabilityDialog', false);
+  await waitForDialog(page, '#bookingDialog', true);
+
+  const form = page.locator('#bookingForm');
+  const name = 'Проверка БАЗИЛИК';
+  const phone = '+7 (999) 000-00-00';
+  const review = page.locator('#bookingSuccess');
+  await form.locator('input[name=guestName]').fill(name);
+  await form.locator('input[name=phone]').fill(phone);
+  await form.locator('input[name=addon]').first().check();
+  await form.getByRole('button', { name: 'Проверить заявку' }).click();
+  await review.waitFor({ state: 'visible' });
+  assert.equal(requests.length, 0, 'Review does not send guest details');
+  const fallback = review.locator('#waSendLink');
+  const whatsapp = new URL(await fallback.getAttribute('href'));
+  assert.equal(whatsapp.origin, 'https://wa.me');
+  assert.ok(whatsapp.searchParams.get('text').includes(name));
+
+  await review.getByRole('button', { name: 'Отправить заявку' }).click();
+  const retry = review.getByRole('button', { name: 'Повторить отправку' });
+  await retry.waitFor({ state: 'visible' });
+  assert.equal(await fallback.isVisible(), true);
+  assert.match(await review.getByRole('status').textContent(), /WhatsApp/);
+  await retry.click();
+  await review.getByRole('heading', { name: 'Заявка принята' }).waitFor();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0], requests[1], 'A retry sends the same data with the same request ID');
+  assert.deepEqual(Object.keys(requests[1]).sort(), ['addons', 'checkin', 'checkout', 'house', 'name', 'phone', 'requestId']);
+  assert.equal(requests[1].name, name);
+  assert.equal(requests[1].phone, phone);
+  assert.deepEqual(requests[1].addons, ['Банный чан на дровах']);
+  assert.equal(new URL(page.url()).search, '');
+  assert.deepEqual(await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]), [['bazilic-theme'], []]);
+  await page.locator('#closeBooking').click();
+  await waitForDialog(page, '#bookingDialog', false);
+  await assertBookingCleared(page);
+}
+
+async function assertStaging(page) {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const response = await page.goto(stagingUrl);
+  assert.equal(response.status(), 200);
+  await assertPhotoOrder(page, '#about', '.split-media', '.split-copy');
+  const root = page.locator('html');
+  const toggle = page.getByRole('button', { name: 'Тёмная тема' });
+  assert.equal(await toggle.count(), 2);
+  assert.equal(await root.getAttribute('data-theme'), 'dark');
+  await toggle.first().click();
+  assert.equal(await root.getAttribute('data-theme'), 'light');
+  assert.deepEqual(await toggle.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-pressed'))), ['false', 'false']);
+  await toggle.last().click();
+  assert.equal(await root.getAttribute('data-theme'), 'dark');
+  await page.reload();
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  assert.equal(await root.getAttribute('data-theme'), 'dark', 'Explicit choice survives reload and system theme change');
+  await assertStagingBooking(page);
+  await assertLandings(page, stagingUrl);
+  assert.equal(await toggle.count(), 2, 'Internal pages have header and footer theme controls');
+  assert.equal(await root.getAttribute('data-theme'), 'dark');
+}
+
 try {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  for (const viewport of viewports) {
     const context = await browser.newContext({ viewport, locale: 'ru-RU', timezoneId: 'Europe/Samara' });
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
@@ -52,6 +214,8 @@ try {
       transferBytes: performance.getEntriesByType('resource').reduce((total, entry) => total + entry.transferSize, 0),
     }));
     check(!initial.horizontalOverflow, 'Page fits viewport');
+    await assertPhotoOrder(page, '#about', '.split-media', '.split-copy');
+    if (viewport.width > 1120) await assertScenicMotion(page);
 
     if (viewport.width < 600) {
       await page.locator('#burgerBtn').click();
@@ -125,17 +289,38 @@ try {
     assert.equal(href.pathname, '/79276881500');
     const message = href.searchParams.get('text');
     check(message.includes('Проверка БАЗИЛИК') && message.includes(dates[0]) && message.includes(dates[1]), 'Booking displays and encodes guest data');
+    const whatsapp = page.locator('#waSendLink');
+    assert.match(await whatsapp.getAttribute('rel'), /\bnoreferrer\b/);
+    assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
     await page.locator('#closeBooking').click();
     await waitForDialog(page, '#bookingDialog', false);
+    await assertBookingCleared(page);
     await page.locator('.hero [data-open-booking]').click();
     await booking.waitFor({ state: 'visible' });
     await page.locator('#bookingSuccess').waitFor({ state: 'hidden' });
     await page.keyboard.press('Escape');
     await waitForDialog(page, '#bookingDialog', false);
 
+    if (viewport.width > 1120) {
+      await page.goto(siteUrl, { waitUntil: 'domcontentloaded' });
+      await assertDuskReplay(page);
+    }
+    await assertLandings(page, siteUrl);
     assert.deepEqual(errors, [], 'No page errors or failed first-party responses');
     console.log(JSON.stringify({ viewport, response: response.status(), ...initial, status: 'passed' }));
     await context.close();
+  }
+  if (stagingUrl) {
+    for (const viewport of viewports) {
+      const context = await browser.newContext({ viewport, locale: 'ru-RU', timezoneId: 'Europe/Samara' });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await assertStaging(page);
+      assert.deepEqual(errors, [], 'No staging JavaScript errors');
+      console.log(JSON.stringify({ viewport, target: 'staging', status: 'passed' }));
+      await context.close();
+    }
   }
 } finally {
   await browser.close();

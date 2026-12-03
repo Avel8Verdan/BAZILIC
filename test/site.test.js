@@ -150,6 +150,10 @@ scenario('header and menu respond to scroll, links, toggle, and Escape', () => {
 });
 
 scenario('galleries preserve photo order, accessible controls, labels, and filters', () => {
+  const waterScenes = new Map([
+    ['assets/10_pool_luxury_glossy.webp', 'pool'],
+    ['assets/18_pool_sunset.webp', 'pool-sunset'],
+  ]);
   for (const [key, photos] of Object.entries({ all: allGalleryItems, ...PHOTO_DATA })) {
     el(`[data-filter=${key}]`).click();
     const figures = all('#galleryGrid figure');
@@ -176,6 +180,7 @@ scenario('galleries preserve photo order, accessible controls, labels, and filte
       assert.equal(image.sizes, wide ? '(max-width: 1120px) 100vw, 50vw' : '(max-width: 720px) 100vw, (max-width: 1120px) 50vw, 25vw');
       assert.equal(image.alt, photos[index].caption);
       assert.equal(figure.querySelector('figcaption').textContent, image.alt);
+      assert.equal(figure.dataset.waterMotion, waterScenes.get(photos[index].src));
       assertMediaButton(figure, image.alt);
     }
   }
@@ -244,13 +249,14 @@ scenario('lightbox supports carousel wraps, keys, a single photo, and backdrop',
 });
 
 scenario('both house sliders and strip photos open the corresponding photo collection', () => {
-  for (const [key, size] of [['house2', 14], ['house3', 9]]) {
+  for (const [key, size, motion] of [['house2', 14, 'in'], ['house3', 9, 'rise']]) {
     const prefix = `[data-house-slider=${key}]`;
     const current = el(`${prefix} img`);
     const counter = el(`${prefix} .slider-counter`);
     assertMediaButton(current, current.alt);
     el(`${prefix} [data-dir="-1"]`).click();
     assert.equal(current.alt, PHOTO_DATA[key].at(-1).caption);
+    assert.equal(current.hasAttribute('data-photo-motion'), false);
     assert.equal(current.sizes, '(max-width: 1120px) 100vw, 56vw');
     const variants = imageVariants[PHOTO_DATA[key].at(-1).src].webp;
     assert.match(current.srcset, new RegExp(` ${variants.at(-1).width}w$`));
@@ -261,6 +267,7 @@ scenario('both house sliders and strip photos open the corresponding photo colle
     closeLightbox();
     el(`${prefix} [data-dir="1"]`).click();
     assert.equal(current.alt, PHOTO_DATA[key][0].caption);
+    assert.equal(current.dataset.photoMotion, motion);
     assert.equal(counter.textContent, `1 / ${size}`);
   }
   const strip = el('.strip-card[data-lightbox-src*="04_house2_bedroom"]');
@@ -316,6 +323,10 @@ scenario('parallax coalesces frames, clamps offsets, and stops when reduced moti
 scenario('booking opens fresh with Samara dates, the correct property and no selected add-on', () => {
   const preset = el('[data-open-booking]:not([data-open-booking=""])').dataset.openBooking;
   const { house, checkin, checkout, guestName, phone } = bookingElements();
+  // Browsers can restore form values before the visitor opens the dialog.
+  guestName.value = 'Заполнено браузером';
+  phone.value = '+7 (999) 000-00-00';
+  el('[name=addon]').checked = true;
   assert.equal(el('#bookingForm button[type=submit]').disabled, false);
   clickOpenBooking('[data-open-booking]:not([data-open-booking=""])');
   assert.equal(house.value, preset);
@@ -323,14 +334,21 @@ scenario('booking opens fresh with Samara dates, the correct property and no sel
   assert.equal(checkin.value, '2030-02-02');
   assert.equal(checkout.value, '2030-02-04');
   assert.equal(checkout.min, '2030-02-03');
+  assert.equal(guestName.value, '');
+  assert.equal(phone.value, '');
   assert.equal(all('[name=addon]:checked').length, 0);
   guestName.value = 'Предыдущий гость';
+  phone.value = '+7 (999) 000-00-00';
   guestName.setCustomValidity('Ошибка предыдущего ввода');
   phone.setCustomValidity('Ошибка предыдущего ввода');
   el('#bookingDialog h2').click();
   assert.equal(el('#bookingDialog').open, true);
   el('#bookingDialog').click();
   assert.equal(el('#bookingDialog').open, false);
+  assert.equal(guestName.value, '');
+  assert.equal(phone.value, '');
+  assert.equal(guestName.validity.customError, false);
+  assert.equal(phone.validity.customError, false);
   clickOpenBooking();
   assert.equal(house.value, [...house.options].find(option => option.defaultSelected).value);
   assert.equal(guestName.value, '');
@@ -401,6 +419,9 @@ scenario('booking encodes a handoff only after validation and clears it on close
     el('#closeBooking').click();
     assert.equal(link.hasAttribute('href'), false);
     assert.equal(el('#bookingSummaryText').textContent, '');
+    assert.equal(guestName.value, '');
+    assert.equal(phone.value, '');
+    assert.equal(all('[name=addon]:checked').length, 0);
   }
 });
 

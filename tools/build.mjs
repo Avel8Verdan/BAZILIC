@@ -2,6 +2,7 @@ import { chmod, copyFile, cp, mkdir, mkdtemp, readFile, readdir, rename, rm, wri
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyHomeMetadata, buildPageFiles } from './site-pages.mjs';
+import { versionAssets } from './version-assets.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stagingBuild = process.argv.includes('--staging');
@@ -44,6 +45,7 @@ try {
     const { prepareStaging } = await import('../staging/build.mjs');
     await prepareStaging(root, staging);
   }
+  await versionAssets(staging);
   await chmod(staging, 0o755);
   await rm(destination, { recursive: true, force: true });
   await rename(staging, destination);
