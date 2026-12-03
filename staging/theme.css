@@ -250,6 +250,33 @@
 .dark-text-link { color: var(--text-on-dark); }
 .mobile-sticky-bar { background: #171715f6; }
 .booking-dialog::backdrop { background: #171715b8; }
+.booking-contact-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.booking-callback,
+.booking-call-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-primary);
+}
+.booking-callback { gap: 9px; cursor: pointer; }
+.booking-callback input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand-basil);
+}
+.booking-call-link {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.booking-call-link:hover { color: var(--text-secondary); }
 .lightbox-dialog::backdrop { background: #111e; }
 .lightbox-close,
 .lightbox-nav { background: #171715c8; }

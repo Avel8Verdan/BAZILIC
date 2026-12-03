@@ -74,6 +74,9 @@ function bazilic_validate_lead(array $body, ?DateTimeImmutable $now = null): arr
     if (array_key_exists('website', $body) && $body['website'] !== '') {
         throw new InvalidArgumentException('website');
     }
+    if (array_key_exists('contactMethod', $body) && !in_array($body['contactMethod'], ['message', 'callback'], true)) {
+        throw new InvalidArgumentException('contactMethod');
+    }
     foreach (['requestId', 'house', 'checkin', 'checkout', 'name', 'phone'] as $field) {
         if (!is_string($body[$field] ?? null)) {
             throw new InvalidArgumentException($field);
@@ -116,7 +119,7 @@ function bazilic_validate_lead(array $body, ?DateTimeImmutable $now = null): arr
         }
     }
 
-    return [
+    $lead = [
         'requestId' => strtolower($body['requestId']),
         'house' => $body['house'],
         'checkin' => $body['checkin'],
@@ -125,6 +128,11 @@ function bazilic_validate_lead(array $body, ?DateTimeImmutable $now = null): arr
         'phone' => $phone,
         'addons' => array_values(array_intersect(BAZILIC_ADDONS, $addons)),
     ];
+    // Keep the original payload for ordinary bookings so stored request digests still match.
+    if (($body['contactMethod'] ?? null) === 'callback') {
+        $lead['contactMethod'] = 'callback';
+    }
+    return $lead;
 }
 
 function bazilic_lead_db(string $directory): PDO
