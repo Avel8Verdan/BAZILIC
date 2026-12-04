@@ -194,11 +194,19 @@ async function assertStaging(page) {
   await assertPhotoOrder(page, '#about', '.split-media', '.split-copy');
   const root = page.locator('html');
   const toggle = page.getByRole('button', { name: 'Тёмная тема' });
+  const photos = page.locator('.hero-bg, #about img, .slider-main-img, #galleryGrid img, #lightboxImg');
+  const assertColorPhotos = async () => {
+    const filters = await photos.evaluateAll((images) => images.map((image) => getComputedStyle(image).filter));
+    assert.ok(filters.length > 10, 'The page includes the photo galleries');
+    for (const filter of filters) assert.doesNotMatch(filter, /grayscale\(/, 'Photos retain color in the current theme');
+  };
   assert.equal(await toggle.count(), 2);
   assert.equal(await root.getAttribute('data-theme'), 'dark');
+  await assertColorPhotos();
   await toggle.first().click();
   assert.equal(await root.getAttribute('data-theme'), 'light');
   assert.deepEqual(await toggle.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-pressed'))), ['false', 'false']);
+  await assertColorPhotos();
   await toggle.last().click();
   assert.equal(await root.getAttribute('data-theme'), 'dark');
   await page.reload();
@@ -298,6 +306,20 @@ try {
     assert.match(await counter.textContent(), /1\s*\/\s*14/);
 
     const bookingButton = page.locator('button[data-open-booking]:not([data-open-booking=""])').first();
+    const requests = [];
+    let finishFirstRequest;
+    const firstRequestResult = new Promise((resolve) => { finishFirstRequest = resolve; });
+    await page.route('https://telegram.bazilic63.ru/booking.php', async (route) => {
+      assert.equal(route.request().method(), 'POST');
+      requests.push(route.request().postDataJSON());
+      const first = requests.length === 1;
+      if (first) await firstRequestResult;
+      await route.fulfill({
+        status: first ? 422 : 202,
+        json: first ? { ok: false } : { ok: true, status: 'accepted', requestId: requests[0].requestId },
+        headers: { 'access-control-allow-origin': new URL(siteUrl).origin },
+      });
+    });
     const preset = await bookingButton.getAttribute('data-open-booking');
     await bookingButton.click();
     await waitForDialog(page, '#bookingDialog', true);
@@ -314,8 +336,11 @@ try {
     await booking.locator('button[type=submit]').click({ noWaitAfter: true });
     assert.equal(await page.locator('#bookingSuccess').isHidden(), true);
     await checkout.fill(dates[1]);
+    await booking.locator('input[name=addon]').first().check();
     await booking.locator('button[type=submit]').click({ noWaitAfter: true });
-    await page.locator('#bookingSuccess').waitFor({ state: 'visible' });
+    const review = page.locator('#bookingSuccess');
+    await review.waitFor({ state: 'visible' });
+    assert.equal(requests.length, 0, 'Review does not send guest details');
     const href = new URL(await page.locator('#waSendLink').getAttribute('href'));
     assert.equal(href.origin, 'https://wa.me');
     assert.equal(href.pathname, '/79276881500');
@@ -323,6 +348,33 @@ try {
     check(message.includes('Проверка БАЗИЛИК') && message.includes(dates[0]) && message.includes(dates[1]), 'Booking displays and encodes guest data');
     const whatsapp = page.locator('#waSendLink');
     assert.match(await whatsapp.getAttribute('rel'), /\bnoreferrer\b/);
+    assert.equal(await review.locator('a[href^="tel:"]').getAttribute('href'), 'tel:+79276881500');
+    const send = review.getByRole('button', { name: 'Отправить заявку' });
+    assert.equal(await send.evaluate((button) => document.activeElement === button), true);
+    await send.click();
+    assert.equal(await send.isDisabled(), true);
+    await send.evaluate((button) => button.click());
+    finishFirstRequest();
+    const retry = review.getByRole('button', { name: 'Повторить отправку' });
+    await retry.waitFor({ state: 'visible' });
+    assert.match(await review.getByRole('status').textContent(), /WhatsApp/);
+    assert.equal(requests.length, 1, 'While a submission is pending, another click does not send');
+    assert.match(requests[0].requestId, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i);
+    assert.deepEqual(requests[0], {
+      requestId: requests[0].requestId,
+      house: preset,
+      checkin: dates[0],
+      checkout: dates[1],
+      name: 'Проверка БАЗИЛИК',
+      phone: '+7 (999) 000-00-00',
+      addons: ['Банный чан на дровах'],
+    });
+    await retry.click();
+    await review.getByRole('heading', { name: 'Заявка принята' }).waitFor({ state: 'visible' });
+    assert.match(await review.getByRole('status').textContent(), /подтвердит администратор/);
+    assert.equal(await retry.isHidden(), true);
+    assert.equal(await whatsapp.getAttribute('href'), 'https://wa.me/79276881500');
+    assert.deepEqual(requests, [requests[0], requests[0]], 'A retry keeps the same request ID and data');
     assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
     await page.locator('#closeBooking').click();
     await waitForDialog(page, '#bookingDialog', false);

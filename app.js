@@ -259,13 +259,14 @@ bookingForm.addEventListener('submit', (event) => {
   if (!bookingForm.reportValidity()) return;
 
   const addons = new FormData(bookingForm).getAll('addon');
-  const message = bookingMessage({
-    house: house.value, checkin: checkin.value, checkout: checkout.value, name, phone: telephone, addons,
-  });
-  bookingSummary.textContent = `${house.value} · Даты: ${checkin.value} — ${checkout.value}${addons.length ? ` · Дополнительно: ${addons.join(', ')}` : ''}. Нажмите кнопку ниже, чтобы отправить готовую заявку напрямую администратору.`;
+  const details = { house: house.value, checkin: checkin.value, checkout: checkout.value, name, phone: telephone, addons };
+  const summary = `${details.house} · Даты: ${details.checkin} — ${details.checkout}${addons.length ? ` · Дополнительно: ${addons.join(', ')}` : ''}.`;
+  const message = bookingMessage(details);
+  bookingSummary.textContent = `${summary} Нажмите кнопку ниже, чтобы отправить готовую заявку напрямую администратору.`;
   whatsappLink.href = `https://wa.me/79276881500?text=${encodeURIComponent(message)}`;
   bookingForm.hidden = true;
   bookingSuccess.hidden = false;
   whatsappLink.focus();
+  bookingForm.dispatchEvent(new window.CustomEvent('booking:review', { detail: { details, summary } }));
 });
 bookingForm.querySelector('button[type="submit"]').disabled = false;

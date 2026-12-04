@@ -48,22 +48,9 @@ function bazilic_deliver(string $channel, ?array $config, array $lead, callable 
         return false;
     }
 
-    $lines = [
-        'Новая заявка БАЗИЛИК',
-        '№ ' . $lead['requestId'],
-        $lead['house'],
-        $lead['checkin'] . ' — ' . $lead['checkout'],
-        $lead['name'] . ' · ' . $lead['phone'],
-    ];
-    if (($lead['contactMethod'] ?? null) === 'callback') {
-        $lines[] = 'Способ связи: перезвонить';
-    }
-    if ($lead['addons'] !== []) {
-        $lines[] = implode(', ', $lead['addons']);
-    }
     return $post('https://api.telegram.org/bot' . $config['token'] . '/sendMessage', [
         'chat_id' => $config['chat_id'],
-        'text' => implode("\n", $lines),
+        'text' => bazilic_lead_telegram_text($lead),
         'link_preview_options' => ['is_disabled' => true],
     ], false);
 }
@@ -113,20 +100,7 @@ function bazilic_process_queue(PDO $db, array $config, callable $post): array
         $sent++;
     }
 
-    $db->beginTransaction();
-    try {
-        $cutoff = $now - 604800;
-        $cleanup = $db->prepare('DELETE FROM deliveries WHERE lead_id IN (SELECT id FROM leads WHERE completed < ?)');
-        $cleanup->execute([$cutoff]);
-        $cleanup = $db->prepare('DELETE FROM leads WHERE completed < ?');
-        $cleanup->execute([$cutoff]);
-        $cleanup = $db->prepare('DELETE FROM recent WHERE received < ?');
-        $cleanup->execute([$now - 3600]);
-        $db->commit();
-    } catch (Throwable $exception) {
-        $db->rollBack();
-        throw $exception;
-    }
+    bazilic_prune_leads($db, $now);
 
     return ['sent' => $sent, 'retry' => $retry];
 }

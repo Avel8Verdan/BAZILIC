@@ -26,5 +26,14 @@ jobs:
       - run: npm run build:staging
       - run: node test/release-smoke.mjs
       - run: node test/booking-backend.mjs
+      - run: node test/site-booking-backend.mjs
+      - name: Verify Telegram booking and site editing
+        run: |
+          php test/telegram-bot.php
+          php test/telegram-booking-actions.php
+          php test/telegram-booking-call.php
+          php test/telegram-site-editor.php
+          php test/telegram-site-advanced.php
+          php test/telegram-site-cloud.php
       - run: php ops/watch-test.php
       - run: python3 docs/marketing/check_schema.py

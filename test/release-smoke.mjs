@@ -41,7 +41,7 @@ async function assertHeaders(root, stage) {
   for (const directive of ["default-src 'none'", "frame-ancestors 'none'", "form-action 'none'", "object-src 'none'"]) {
     assert.ok(headers.includes(directive), directive);
   }
-  assert.ok(headers.includes(stage ? "connect-src 'self'" : "connect-src 'none'"), 'Outbound request policy');
+  assert.equal(headers.match(/\bconnect-src ([^;]+);/)?.[1], stage ? "'self'" : 'https://telegram.bazilic63.ru/booking.php', 'Outbound request policy');
   assert.match(headers, /Referrer-Policy "strict-origin-when-cross-origin"/);
   if (stage) {
     assert.match(headers, /X-Robots-Tag "noindex, nofollow"/);
@@ -73,6 +73,9 @@ async function assertPage(root, file, path, stage, versions) {
       assert.equal(document.querySelector('#bookingForm').method, 'post');
       assert.ok(document.querySelector('#waSendLink').relList.contains('noreferrer'));
       assert.equal(document.querySelector('#bookingForm button[type=submit]').disabled, true, 'Client enables safe submission after initialization');
+      assert.equal(Boolean(document.querySelector('script[src^="/booking-submit.js"]')), !stage);
+      assert.ok(document.querySelector('#contacts a[href="https://t.me/Bazismrbot?start=site"]'));
+      assert.ok(document.querySelector('#contacts a[href="https://t.me/+79276881500"]'));
     } else {
       assert.equal(document.querySelector('.landing-hero').firstElementChild.classList.contains('landing-media'), true);
       const trail = graph.find((node) => node['@type'] === 'BreadcrumbList').itemListElement;
@@ -105,6 +108,8 @@ for (const [root, stage] of [[production, false], [staging, true]]) {
   assert.deepEqual(files.filter((file) => file.endsWith('.html')).sort(), Object.keys(pages).sort());
   assert.equal(files.includes('api/booking.php'), stage);
   assert.equal(files.includes('api/leads.php'), stage);
+  assert.equal(files.includes('site-preview-asset.php'), stage);
+  assert.equal(files.includes('booking-submit.js'), !stage);
   assert.ok(!files.some((file) => /(?:^|\/)(?:config(?:\.example)?\.php|booking\.sqlite|deliver-leads\.php|sheets-webhook\.gs)$/.test(file)), 'Secrets and worker stay outside the web root');
   await assertHeaders(root, stage);
   const versions = new Map();

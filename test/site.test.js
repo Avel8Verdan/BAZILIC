@@ -394,7 +394,7 @@ scenario('booking rejects invalid dates, names and phones and does not create a 
 });
 
 scenario('booking encodes a handoff only after validation and clears it on close', () => {
-  for (const addons of [[], ['Банный чан на дровах', 'Детская кроватка']]) {
+  for (const addons of [[], ['Банный чан на дровах', 'Отчётные документы']]) {
     clickOpenBooking();
     const { house, checkin, checkout, guestName, phone } = bookingElements();
     guestName.value = '  Тест +&  ';
