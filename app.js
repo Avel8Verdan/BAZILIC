@@ -216,7 +216,6 @@ const defaultHouse = house.value;
 function updateBookingConstraints() {
   const today = samaraDate();
   checkin.min = today;
-  // Stryker disable next-line EqualityOperator: > and >= select the same date when both dates match.
   checkout.min = addNights(checkin.value >= today ? checkin.value : today, 1);
 }
 
