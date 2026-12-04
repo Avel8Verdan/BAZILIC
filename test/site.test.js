@@ -400,7 +400,14 @@ scenario('booking encodes a handoff only after validation and clears it on close
     guestName.value = '  Тест +&  ';
     phone.value = ' +7 (999) 000-00-00 ';
     for (const checkbox of all('[name=addon]')) checkbox.checked = addons.includes(checkbox.value);
+    const expectedSummary = `${house.value} · Даты: ${checkin.value} — ${checkout.value}${addons.length ? ` · Дополнительно: ${addons.join(', ')}` : ''}.`;
+    let review;
+    booking().addEventListener('booking:review', (event) => { review = event.detail; }, { once: true });
     submitBooking();
+    assert.deepEqual(review, {
+      details: { house: house.value, checkin: checkin.value, checkout: checkout.value, name: 'Тест +&', phone: '+7 (999) 000-00-00', addons },
+      summary: expectedSummary,
+    });
     const link = el('#waSendLink');
     assert.equal(document.activeElement, link);
     assert.equal(booking().hidden, true);
@@ -415,7 +422,7 @@ scenario('booking encodes a handoff only after validation and clears it on close
       ...(addons.length ? [`• Дополнительно: ${addons.join(', ')}`] : []),
       '• Гость: Тест +& (+7 (999) 000-00-00)',
     ].join('\n'));
-    assert.equal(el('#bookingSummaryText').textContent, `${house.value} · Даты: ${checkin.value} — ${checkout.value}${addons.length ? ` · Дополнительно: ${addons.join(', ')}` : ''}. Нажмите кнопку ниже, чтобы отправить готовую заявку напрямую администратору.`);
+    assert.equal(el('#bookingSummaryText').textContent, `${expectedSummary} Нажмите кнопку ниже, чтобы отправить готовую заявку напрямую администратору.`);
     el('#closeBooking').click();
     assert.equal(link.hasAttribute('href'), false);
     assert.equal(el('#bookingSummaryText').textContent, '');
