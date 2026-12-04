@@ -82,7 +82,7 @@ function bazilic_validate_lead(array $body, ?DateTimeImmutable $now = null): arr
             throw new InvalidArgumentException($field);
         }
     }
-    if (!preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/iD', $body['requestId'])) {
+    if (!bazilic_lead_request_id($body['requestId'])) {
         throw new InvalidArgumentException('requestId');
     }
     if (!in_array($body['house'], BAZILIC_HOUSES, true)) {
@@ -135,10 +135,15 @@ function bazilic_validate_lead(array $body, ?DateTimeImmutable $now = null): arr
     return $lead;
 }
 
-function bazilic_lead_db(string $directory): PDO
+function bazilic_lead_request_id(string $id): bool
+{
+    return preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/iD', $id) === 1;
+}
+
+function bazilic_lead_db(string $directory, string $filename = 'booking.sqlite'): PDO
 {
     umask(0077);
-    $db = new PDO('sqlite:' . $directory . '/booking.sqlite', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $db = new PDO('sqlite:' . $directory . '/' . $filename, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $db->exec('PRAGMA busy_timeout = 3000');
     $db->exec('PRAGMA synchronous = FULL');
     $db->exec('PRAGMA secure_delete = ON');
@@ -203,6 +208,42 @@ function bazilic_receive(PDO $db, array $config, array $lead, string $address): 
         return 'accepted';
     } catch (Throwable $exception) {
         $db->exec('ROLLBACK');
+        throw $exception;
+    }
+}
+
+function bazilic_lead_telegram_text(array $lead, string $heading = 'Новая заявка БАЗИЛИК'): string
+{
+    $lines = [
+        $heading,
+        '№ ' . $lead['requestId'],
+        $lead['house'],
+        $lead['checkin'] . ' — ' . $lead['checkout'],
+        $lead['name'] . ' · ' . $lead['phone'],
+    ];
+    if (($lead['contactMethod'] ?? null) === 'callback') {
+        $lines[] = 'Способ связи: перезвонить';
+    }
+    if ($lead['addons'] !== []) {
+        $lines[] = implode(', ', $lead['addons']);
+    }
+    return implode("\n", $lines);
+}
+
+function bazilic_prune_leads(PDO $db, int $now): void
+{
+    $db->beginTransaction();
+    try {
+        $cutoff = $now - 604800;
+        $cleanup = $db->prepare('DELETE FROM deliveries WHERE lead_id IN (SELECT id FROM leads WHERE completed < ?)');
+        $cleanup->execute([$cutoff]);
+        $cleanup = $db->prepare('DELETE FROM leads WHERE completed < ?');
+        $cleanup->execute([$cutoff]);
+        $cleanup = $db->prepare('DELETE FROM recent WHERE received < ?');
+        $cleanup->execute([$now - 3600]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        $db->rollBack();
         throw $exception;
     }
 }

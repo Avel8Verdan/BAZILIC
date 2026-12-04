@@ -23,6 +23,7 @@ async function copy(relativePath, outputPath = relativePath) {
 try {
   await Promise.all([
     ...rootFiles.map((file) => copy(file)),
+    ...(!stagingBuild ? [copy('booking-submit.js')] : []),
     copy('hosting/.htaccess', '.htaccess'),
     cp(join(root, 'assets/fonts'), join(staging, 'assets/fonts'), { recursive: true }),
     cp(join(root, 'assets/responsive'), join(staging, 'assets/responsive'), {

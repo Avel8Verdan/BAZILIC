@@ -1,0 +1,6 @@
+/config.php
+/state.sqlite*
+/outbox.lock
+/site-booking.sqlite*
+/site-booking-delivery.lock
+/site-editor/
