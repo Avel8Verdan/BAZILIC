@@ -120,6 +120,163 @@ try {
   assert.equal(sheetsPayloads.get(callback.requestId).lead.contactMethod, 'callback');
   assert.equal(sheetsPayloads.get(lead.requestId).lead.contactMethod, undefined);
   await verifySheetsRows(sheetsPayloads, lead.requestId, callback.requestId);
+
+  const exampleConfig = await readFile(new URL('../staging/server/config.example.php', import.meta.url), 'utf8');
+  assert.match(exampleConfig, /'origin'\s*=>\s*'https:\/\/staging\.bazilic63\.ru'/);
+  assert.doesNotMatch(exampleConfig, /bazilik/);
+
+  // CLI worker without BAZILIC_LEAD_DIRECTORY fails cleanly (no config in staging/server/).
+  await assert.rejects(
+    exec(php, [worker], { env: { ...process.env, BAZILIC_LEAD_DIRECTORY: '' }, timeout: 5000 }),
+    (error) => error.code === 1 && /BAZILIC delivery worker unavailable/.test(error.stderr),
+  );
+
+  // CLI worker honors BAZILIC_LEAD_DIRECTORY, isolates malformed payloads, and writes no PII to error_log.
+  const cliErrLog = join(privateDir, 'cli-errors.log');
+  const corruptId = randomUUID();
+  const isolatedValid = { ...lead, requestId: randomUUID() };
+  await exec(php, ['-r', `
+    require $argv[1];
+    $db = bazilic_lead_db($argv[2]);
+    $now = time();
+    $db->prepare("INSERT INTO leads (id, digest, received, payload) VALUES (?, 'd', ?, '{corrupt')")->execute([$argv[3], $now - 10]);
+    $db->prepare("INSERT INTO deliveries (lead_id, channel, due) VALUES (?, 'telegram', 0)")->execute([$argv[3]]);
+  `, worker, privateDir, corruptId], { timeout: 5000 });
+  const { stderr: cliStderr } = await exec(php, ['-d', `error_log=${cliErrLog}`, worker], {
+    env: { ...process.env, BAZILIC_LEAD_DIRECTORY: privateDir },
+    timeout: 5000,
+  });
+  assert.equal(cliStderr, '');
+  const cliLogContent = await readFile(cliErrLog, 'utf8');
+  assert.match(cliLogContent, new RegExp(corruptId));
+  assert.doesNotMatch(cliLogContent, /Проверка|79990000000/);
+
+  // Verify bazilic_post_json HTTP 429 retry_after (<= 86400), 403 permanent, and 500 transient classification.
+  const curlFixture = join(privateDir, 'curl-fixture.php');
+  await writeFile(curlFixture, `<?php
+function curl_init($url) { return (object) ['url' => $url, 'options' => []]; }
+function curl_setopt_array($handle, $options) { $handle->options = $options; return true; }
+function curl_exec($handle) {
+    $case = getenv('BAZILIC_CURL_CASE');
+    if ($case === '429-180') {
+        $handle->status = 429;
+        return '{"ok":false,"error_code":429,"parameters":{"retry_after":180}}';
+    }
+    if ($case === '429-huge') {
+        $handle->status = 429;
+        return '{"ok":false,"error_code":429,"parameters":{"retry_after":200000}}';
+    }
+    if ($case === '403') {
+        $handle->status = 403;
+        return '{"ok":false,"error_code":403,"description":"Forbidden"}';
+    }
+    $handle->status = 500;
+    return '{"ok":false,"error_code":500}';
+}
+function curl_getinfo($handle, $option) { return $handle->status; }
+function curl_close($handle) {}
+`);
+  const postProbe = join(privateDir, 'post-json-probe.php');
+  await writeFile(postProbe, '<?php require $argv[1]; echo json_encode(bazilic_post_json("https://api.telegram.org/botx/sendMessage", ["text" => "x"], false), JSON_THROW_ON_ERROR);');
+  for (const [caseName, expected] of [
+    ['429-180', { ok: false, retry: true, delay: 180, code: 429 }],
+    ['429-huge', { ok: false, retry: true, delay: 86400, code: 429 }],
+    ['403', { ok: false, retry: false, delay: 0, code: 403 }],
+    ['500', { ok: false, retry: true, delay: 0, code: 500 }],
+  ]) {
+    const { stdout: postOut } = await exec(php, [
+      '-d', 'disable_functions=curl_init,curl_setopt_array,curl_exec,curl_getinfo,curl_close',
+      '-d', `auto_prepend_file=${curlFixture}`,
+      postProbe,
+      worker,
+    ], { env: { ...process.env, BAZILIC_CURL_CASE: caseName }, timeout: 5000 });
+    assert.deepEqual(JSON.parse(postOut), expected);
+  }
+
+  // Test 429 retry_after delay clamping, permanent 403 dead-letter, 7-attempt dead-letter cutoff, and 500-lead prune unblocking.
+  const dlErrLog = join(privateDir, 'dl-errors.log');
+  const permId = randomUUID();
+  const maxTryId = randomUUID();
+  const { stdout: resilienceOut } = await exec(php, ['-d', `error_log=${dlErrLog}`, '-r', `
+    require $argv[1];
+    $db = bazilic_lead_db($argv[2]);
+    $config = bazilic_lead_config($argv[2]);
+    $now = time();
+    $lead = [
+      'requestId' => $argv[3], 'house' => '${lead.house}', 'checkin' => '${lead.checkin}',
+      'checkout' => '${lead.checkout}', 'name' => 'Отказ Тест', 'phone' => '+79990000001', 'addons' => [],
+    ];
+    bazilic_receive($db, $config, $lead, '192.0.2.50');
+    // 429 with huge retry_after clamped to 86400 on telegram, permanent 403 on sheets.
+    $step1 = bazilic_process_queue($db, $config, function ($url) {
+      return str_contains($url, 'api.telegram.org')
+        ? ['ok' => false, 'retry' => true, 'delay' => 200000, 'code' => 429]
+        : ['ok' => false, 'retry' => false, 'delay' => 0, 'code' => 403];
+    });
+    $tgDue = (int) $db->query("SELECT due FROM deliveries WHERE lead_id = '{$argv[3]}' AND channel = 'telegram'")->fetchColumn();
+    $shFailed = $db->query("SELECT failed FROM deliveries WHERE lead_id = '{$argv[3]}' AND channel = 'sheets'")->fetchColumn();
+    $payloadWhileTgPending = $db->query("SELECT payload FROM leads WHERE id = '{$argv[3]}'")->fetchColumn();
+    // Now telegram also hits permanent 401 -> lead is completed and PII wiped.
+    $db->exec("UPDATE deliveries SET due = 0 WHERE lead_id = '{$argv[3]}'");
+    $step2 = bazilic_process_queue($db, $config, fn() => ['ok' => false, 'retry' => false, 'delay' => 0, 'code' => 401]);
+    $leadAfterPerm = $db->query("SELECT payload, completed FROM leads WHERE id = '{$argv[3]}'")->fetch(PDO::FETCH_ASSOC);
+
+    // 7-attempt cutoff on transient 500 failure.
+    $lead2 = array_replace($lead, ['requestId' => $argv[4]]);
+    bazilic_receive($db, ['rate_key' => $config['rate_key'], 'telegram' => $config['telegram'], 'sheets' => null], $lead2, '192.0.2.51');
+    for ($i = 1; $i <= 6; $i++) {
+      $db->exec("UPDATE deliveries SET due = 0 WHERE lead_id = '{$argv[4]}'");
+      $r = bazilic_process_queue($db, $config, fn() => ['ok' => false, 'retry' => true, 'delay' => 0, 'code' => 500]);
+      if ($r['retry'] !== 1) throw new RuntimeException('Expected retry on attempt ' . $i);
+    }
+    $midRow = $db->query("SELECT payload IS NOT NULL AS has_payload, completed FROM leads WHERE id = '{$argv[4]}'")->fetch(PDO::FETCH_ASSOC);
+    $db->exec("UPDATE deliveries SET due = 0 WHERE lead_id = '{$argv[4]}'");
+    $step7 = bazilic_process_queue($db, $config, fn() => ['ok' => false, 'retry' => true, 'delay' => 0, 'code' => 500]);
+    $after7 = $db->query("SELECT l.payload, l.completed, d.attempts, d.failed FROM leads l JOIN deliveries d ON d.lead_id = l.id WHERE l.id = '{$argv[4]}'")->fetch(PDO::FETCH_ASSOC);
+
+    // 500 stale uncompleted leads lock site until bazilic_prune_leads() runs.
+    $stale = $now - 604801;
+    $db->beginTransaction();
+    $insL = $db->prepare("INSERT INTO leads (id, digest, received, payload, completed) VALUES (?, 'd', ?, '{}', NULL)");
+    $insD = $db->prepare("INSERT INTO deliveries (lead_id, channel, due) VALUES (?, 'telegram', ?)");
+    for ($j = 0; $j < 500; $j++) {
+      $sid = sprintf('00000000-0000-4000-8000-%012d', $j);
+      $insL->execute([$sid, $stale]);
+      $insD->execute([$sid, $stale]);
+    }
+    $db->commit();
+    echo json_encode([
+      'step1' => $step1, 'tgDueDelta' => $tgDue - $now, 'shFailed' => $shFailed !== null,
+      'payloadWhileTgPending' => $payloadWhileTgPending !== null, 'step2' => $step2,
+      'leadAfterPerm' => $leadAfterPerm, 'midRow' => $midRow, 'step7' => $step7, 'after7' => $after7,
+    ], JSON_THROW_ON_ERROR);
+  `, worker, privateDir, permId, maxTryId], { timeout: 5000 });
+  const res = JSON.parse(resilienceOut);
+  assert.deepEqual(res.step1, { sent: 0, retry: 1 });
+  assert.ok(res.tgDueDelta >= 86395 && res.tgDueDelta <= 86405);
+  assert.equal(res.shFailed, true);
+  assert.equal(res.payloadWhileTgPending, true);
+  assert.deepEqual(res.step2, { sent: 0, retry: 0 });
+  assert.equal(res.leadAfterPerm.payload, null);
+  assert.ok(Number(res.leadAfterPerm.completed) > 0);
+  assert.equal(res.midRow.has_payload, 1);
+  assert.equal(res.midRow.completed, null);
+  assert.deepEqual(res.step7, { sent: 0, retry: 0 });
+  assert.equal(res.after7.payload, null);
+  assert.ok(Number(res.after7.completed) > 0);
+  assert.equal(Number(res.after7.attempts), 7);
+  assert.ok(Number(res.after7.failed) > 0);
+
+  const dlLogContent = await readFile(dlErrLog, 'utf8');
+  assert.match(dlLogContent, new RegExp(permId));
+  assert.match(dlLogContent, new RegExp(maxTryId));
+  assert.doesNotMatch(dlLogContent, /Отказ Тест|79990000001/);
+
+  // 500 stale leads cause 503 until pruned, then booking succeeds again.
+  await expectStatus(await post(isolatedValid), 503, { ok: false, error: 'unavailable' });
+  await exec(php, ['-r', 'require $argv[1]; $db = bazilic_lead_db($argv[2]); bazilic_prune_leads($db, time());', worker, privateDir], { timeout: 5000 });
+  await expectStatus(await post(isolatedValid), 202, { ok: true, status: 'accepted' });
+
   console.log('Booking API: validation, same-origin receipts, callback delivery, idempotency, retry and personal-data cleanup verified');
 } finally {
   if (server?.pid && server.exitCode === null && server.signalCode === null) {

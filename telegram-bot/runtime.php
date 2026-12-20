@@ -17,11 +17,29 @@ function bazilic_telegram_config(string $directory, bool $requireOperator = true
     $token = $config['token'] ?? '';
     $secret = $config['webhook_secret'] ?? '';
     $adminChat = bazilic_telegram_id($config['admin_chat_id'] ?? null);
-    $adminUser = bazilic_telegram_id($config['admin_user_id'] ?? null, true);
+    $rawAdminUser = $config['admin_user_id'] ?? null;
+    $adminUser = bazilic_telegram_id($rawAdminUser, true);
+    $invalidAdminUser = $rawAdminUser !== null && $rawAdminUser !== '' && $adminUser === null;
+    $rawAdminUsers = $config['admin_user_ids'] ?? [];
+    $adminUsers = $adminUser !== null ? [$adminUser] : [];
+    $invalidAdminUsers = !is_array($rawAdminUsers);
+    if (!$invalidAdminUsers) {
+        foreach ($rawAdminUsers as $candidate) {
+            $normalized = bazilic_telegram_id($candidate, true);
+            if ($normalized === null) {
+                $invalidAdminUsers = true;
+                break;
+            }
+            $adminUsers[] = $normalized;
+        }
+    }
+    $adminUsers = array_values(array_unique($adminUsers, SORT_STRING));
+    $adminUser = $adminUsers[0] ?? null;
     $channelId = bazilic_telegram_id($config['channel_id'] ?? null);
     $directChat = bazilic_telegram_id($config['channel_dm_chat_id'] ?? null);
     if (!is_string($token) || !preg_match('/\A[1-9]\d{5,19}:[A-Za-z0-9_-]{10,100}\z/', $token)
         || !is_string($secret) || !preg_match('/\A[A-Za-z0-9_-]{32,256}\z/', $secret)
+        || $invalidAdminUser || $invalidAdminUsers
         || ($requireOperator && (!$adminChat || !$adminUser))
         || (($config['channel_id'] ?? null) !== null && !$channelId)
         || (($config['channel_dm_chat_id'] ?? null) !== null && !$directChat)
@@ -36,6 +54,7 @@ function bazilic_telegram_config(string $directory, bool $requireOperator = true
         'webhook_secret' => $secret,
         'admin_chat_id' => $adminChat,
         'admin_user_id' => $adminUser,
+        'admin_user_ids' => $adminUsers,
         'channel_id' => $channelId,
         'channel_dm_chat_id' => $directChat,
     ]);
@@ -109,7 +128,7 @@ function bazilic_telegram_process(string $directory, array $config, array $updat
     $db = bazilic_telegram_open($directory);
     bazilic_telegram_receive($db, $config, $update, time());
     bazilic_telegram_outbox_flush($db, $directory, static fn(string $chat, int $topic, string $message) =>
-        bazilic_telegram_api_send($config['token'], $chat, $topic, $message), 3);
+        bazilic_telegram_api_send($config['token'], $chat, $topic, $message), 3, $config['admin_chat_id'] ?? null);
 }
 
 /** Control-plane requests used by the CLI. No raw Telegram response is printed. */

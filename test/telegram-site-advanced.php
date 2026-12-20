@@ -55,8 +55,8 @@ try {
         ], $telegram), 'The Telegram editor consumes the request');
     };
     $load = static fn(string $id): array => bazilic_site_editor_read($directory . '/drafts/' . $id . '.json');
-    $press = static function (array $draft, string $action, int $sender = 901) use ($bot, $config, $telegram): void {
-        advancedExpect(bazilic_site_editor_callback($bot, $config, [
+    $press = static function (array $draft, string $action, int $sender = 901, ?array $cfg = null) use ($bot, $config, $telegram): void {
+        advancedExpect(bazilic_site_editor_callback($bot, $cfg ?? $config, [
             'id' => 'fixture-advanced', 'data' => 'site:' . $draft['id'] . ':' . $action,
             'from' => ['id' => $sender, 'is_bot' => false],
             'message' => ['message_id' => $draft['card_message_id'], 'chat' => ['id' => -9001, 'type' => 'group']],
@@ -107,6 +107,71 @@ try {
     advancedExpect(is_file($site . '/' . basename($previewStyles[0])), 'Release activates the immutable stylesheet validated by the preview');
     bazilic_site_editor_worker($bot, $site, $config, $telegram);
     advancedExpect(isset(bazilic_site_editor_read($directory . '/catalog.json')['targets']['hero']), 'The existing text and photo editor survives a freeform release');
+
+    $snapshot = bazilic_site_advanced_snapshot(realpath($site));
+    [$lockedElements] = bazilic_site_advanced_dom_contract($snapshot['files']['index.html']);
+    advancedExpect(count(array_filter($lockedElements, static fn(string $item): bool => str_contains($item, 'data-open-booking'))) >= 1,
+        'DOM contract locks buttons with data-open-booking');
+    advancedExpect(preg_match('~<button\b[^>]*\bdata-open-booking\b[^>]*>.*?</button>~s', $snapshot['files']['index.html'], $bookingButton) === 1,
+        'Built index.html includes a data-open-booking button');
+    $rejectedRemoval = false;
+    try {
+        bazilic_site_advanced_apply($snapshot, [[
+            'file' => 'index.html', 'find' => $bookingButton[0], 'replace' => '<!-- removed -->',
+        ]]);
+    } catch (BazilicSiteAdvancedReviewError) {
+        $rejectedRemoval = true;
+    }
+    advancedExpect($rejectedRemoval, 'Removing a data-open-booking button is rejected by DOM contract');
+    $rejectedAlteration = false;
+    try {
+        bazilic_site_advanced_apply($snapshot, [[
+            'file' => 'index.html', 'find' => $bookingButton[0],
+            'replace' => str_replace('data-open-booking', 'data-altered-booking', $bookingButton[0]),
+        ]]);
+    } catch (BazilicSiteAdvancedReviewError) {
+        $rejectedAlteration = true;
+    }
+    advancedExpect($rejectedAlteration, 'Altering a data-open-booking button is rejected by DOM contract');
+
+    unlink($directory . '/advanced-enabled.json');
+    $multiConfig = $config + ['admin_user_ids' => ['901', '902'], 'site_editor_advanced_enabled' => true];
+    advancedExpect(bazilic_site_editor_advanced_enabled($directory, $multiConfig),
+        'Advanced worker honors site_editor_advanced_enabled config flag without advanced-enabled.json');
+    advancedExpect(bazilic_site_editor_message($bot, $multiConfig, [
+        'message_id' => 72, 'text' => '/site',
+        'from' => ['id' => 902, 'is_bot' => false], 'chat' => ['id' => -9001, 'type' => 'group'],
+    ], $telegram), 'Secondary operator starts /site');
+    $secondAdvId = substr(hash('sha256', '-9001/72'), 0, 24);
+    $press($load($secondAdvId), 'kind_advanced', 902, $multiConfig);
+    $promptCard = $load($secondAdvId)['card_message_id'];
+    advancedExpect(bazilic_site_editor_message($bot, $multiConfig, [
+        'message_id' => 73, 'caption' => 'Добавь слово «приватная» в заголовок',
+        'photo' => [['file_id' => 'photo-file-id-adv-902', 'file_size' => 1024]],
+        'from' => ['id' => 902, 'is_bot' => false], 'chat' => ['id' => -9001, 'type' => 'group'],
+        'reply_to_message' => ['message_id' => $promptCard, 'from' => ['is_bot' => true]],
+    ], $telegram), 'Secondary operator submits advanced_input via caption');
+    bazilic_site_advanced_worker($bot, $site, $stage, $multiConfig, $telegram);
+    [$claimCode, $claimBody] = bazilic_site_advanced_api($bot, $multiConfig, ['action' => 'claim'], time());
+    $secondJob = $claimBody['job'] ?? null;
+    advancedExpect($claimCode === 200 && is_array($secondJob) && $secondJob['id'] === $secondAdvId,
+        'API claim accepts drafts from secondary operator in admin_user_ids');
+    preg_match('~<h2>([^<]+)</h2>~u', $secondJob['files']['index.html'], $h2Match);
+    [$submitCode] = bazilic_site_advanced_api($bot, $multiConfig, [
+        'action' => 'submit', 'id' => $secondJob['id'], 'lease' => $secondJob['lease'], 'base_version' => $secondJob['base_version'],
+        'result' => [
+            'status' => 'ready', 'summary' => 'Обновил заголовок для второго оператора',
+            'edits' => [['file' => 'index.html', 'find' => $h2Match[0], 'replace' => '<h2>Приватная архитектура и природа на 23 сотках</h2>']],
+        ],
+    ], time());
+    advancedExpect($submitCode === 200, 'API submit accepts secondary operator result');
+    bazilic_site_advanced_worker($bot, $site, $stage, $multiConfig, $telegram);
+    $press($load($secondAdvId), 'approve_advanced', 902, $multiConfig);
+    bazilic_site_advanced_worker($bot, $site, $stage, $multiConfig, $telegram);
+    advancedExpect(($load($secondAdvId)['state'] ?? null) === 'advanced_published'
+        && str_contains(file_get_contents($site . '/index.html'), 'Приватная архитектура и природа на 23 сотках'),
+        'Secondary operator edit publishes cleanly end-to-end');
+
     echo "Telegram freeform preview and confirmed release checks passed\n";
 } finally {
     $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workspace, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

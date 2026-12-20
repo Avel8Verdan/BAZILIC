@@ -32,6 +32,35 @@ function bazilic_site_booking_group(array $config): string
     return $chat;
 }
 
+function bazilic_site_booking_dead_letter(PDO $db, string $chat, array $config, string $uuid, int $attempts, int $now, string $reason): void
+{
+    $db->beginTransaction();
+    try {
+        $fail = $db->prepare("UPDATE deliveries SET attempts = ?, failed = ? WHERE lead_id = ? AND channel = 'telegram'");
+        $fail->execute([$attempts, $now, $uuid]);
+        $complete = $db->prepare('UPDATE leads SET completed = ?, payload = NULL WHERE id = ?');
+        $complete->execute([$now, $uuid]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $exception;
+    }
+
+    error_log(sprintf('BAZILIC website booking delivery dead-lettered for %s after %d attempts (%s)', $uuid, $attempts, $reason));
+    try {
+        bazilic_telegram_api_send(
+            $config['token'],
+            $chat,
+            0,
+            "Заявка №$uuid не доставлена в Telegram после $attempts попыток"
+        );
+    } catch (Throwable) {
+        // Alert delivery failure must never break queue processing or leak PII.
+    }
+}
+
 function bazilic_site_booking_flush(PDO $db, string $directory, array $config, ?string $requestId = null): void
 {
     $chat = bazilic_site_booking_group($config);
@@ -47,7 +76,7 @@ function bazilic_site_booking_flush(PDO $db, string $directory, array $config, ?
     try {
         $query = $db->prepare("SELECT d.lead_id, d.attempts, l.payload
             FROM deliveries d JOIN leads l ON l.id = d.lead_id
-            WHERE d.channel = 'telegram' AND d.sent IS NULL AND d.due <= :now AND l.payload IS NOT NULL
+            WHERE d.channel = 'telegram' AND d.sent IS NULL AND d.failed IS NULL AND d.due <= :now AND l.payload IS NOT NULL
                 AND (:id IS NULL OR d.lead_id = :id)
             ORDER BY d.due, l.received LIMIT 8");
         $query->execute(['now' => time(), 'id' => $requestId]);
@@ -55,35 +84,82 @@ function bazilic_site_booking_flush(PDO $db, string $directory, array $config, ?
         $query->closeCursor();
 
         foreach ($jobs as $job) {
-            $lead = json_decode($job['payload'], true, 8, JSON_THROW_ON_ERROR);
-            $text = bazilic_lead_telegram_text($lead, 'Новая заявка с сайта БАЗИЛИК');
-            $callUrl = bazilic_booking_call_url($lead['phone'], $config);
-            $keyboard = bazilic_booking_keyboard($job['lead_id'], 'new', $callUrl);
-            $result = bazilic_telegram_api_send($config['token'], $chat, 0, $text, $keyboard);
-            $attempts = (int) $job['attempts'] + 1;
-            $now = time();
-            $messageId = $result['message_id'] ?? null;
-            if ($result['ok'] !== true || $messageId === null) {
-                $backoff = min(21600, 60 * 2 ** min($attempts - 1, 9));
-                $delay = max($backoff, $result['delay'], $result['retry'] ? 0 : 3600);
-                $defer = $db->prepare("UPDATE deliveries SET attempts = ?, due = ? WHERE lead_id = ? AND channel = 'telegram'");
-                $defer->execute([$attempts, $now + $delay, $job['lead_id']]);
-                continue;
-            }
-
-            $db->beginTransaction();
+            $uuid = (string) $job['lead_id'];
+            $priorAttempts = (int) $job['attempts'];
+            $stage = 'prepare';
             try {
-                $receipt = $db->prepare('INSERT INTO telegram_receipts (lead_id, chat_id, message_id) VALUES (?, ?, ?)');
-                $receipt->execute([$job['lead_id'], $chat, $messageId]);
-                bazilic_booking_record_actions($db, $job['lead_id'], $callUrl);
-                $sent = $db->prepare("UPDATE deliveries SET attempts = ?, sent = ? WHERE lead_id = ? AND channel = 'telegram'");
-                $sent->execute([$attempts, $now, $job['lead_id']]);
-                $complete = $db->prepare('UPDATE leads SET completed = ?, payload = NULL WHERE id = ?');
-                $complete->execute([$now, $job['lead_id']]);
-                $db->commit();
+                $now = time();
+                if ($priorAttempts >= 7) {
+                    bazilic_site_booking_dead_letter($db, $chat, $config, $uuid, $priorAttempts, $now, 'attempts_exhausted');
+                    continue;
+                }
+
+                $lead = json_decode((string) $job['payload'], true, 8, JSON_THROW_ON_ERROR);
+                if (!is_array($lead)
+                    || !is_string($lead['requestId'] ?? null)
+                    || !is_string($lead['house'] ?? null)
+                    || !is_string($lead['checkin'] ?? null)
+                    || !is_string($lead['checkout'] ?? null)
+                    || !is_string($lead['name'] ?? null)
+                    || !is_string($lead['phone'] ?? null)
+                    || !is_array($lead['addons'] ?? null)) {
+                    throw new InvalidArgumentException('Malformed stored lead payload');
+                }
+                $text = bazilic_lead_telegram_text($lead, 'Новая заявка с сайта БАЗИЛИК');
+                $callUrl = bazilic_booking_call_url($lead['phone'], $config);
+                $keyboard = bazilic_booking_keyboard($uuid, 'new', $callUrl);
+
+                $stage = 'send';
+                $result = bazilic_telegram_api_send($config['token'], $chat, 0, $text, $keyboard);
+                $attempts = $priorAttempts + 1;
+                $now = time();
+                $messageId = $result['message_id'] ?? null;
+                if ($result['ok'] !== true || $messageId === null) {
+                    $code = (int) ($result['code'] ?? 0);
+                    $permanent = ($result['ok'] !== true && ($result['retry'] ?? true) !== true)
+                        || in_array($code, [400, 401, 403, 404], true);
+                    if ($permanent || $attempts >= 7) {
+                        bazilic_site_booking_dead_letter($db, $chat, $config, $uuid, $attempts, $now, 'code=' . $code);
+                        continue;
+                    }
+                    $backoff = min(21600, 60 * 2 ** min($attempts - 1, 9));
+                    $delay = max($backoff, min(86400, max(0, (int) ($result['delay'] ?? 0))), $result['retry'] ? 0 : 3600);
+                    $defer = $db->prepare("UPDATE deliveries SET attempts = ?, due = ? WHERE lead_id = ? AND channel = 'telegram'");
+                    $defer->execute([$attempts, $now + $delay, $uuid]);
+                    continue;
+                }
+
+                $db->beginTransaction();
+                try {
+                    $receipt = $db->prepare('INSERT INTO telegram_receipts (lead_id, chat_id, message_id) VALUES (?, ?, ?)');
+                    $receipt->execute([$uuid, $chat, $messageId]);
+                    bazilic_booking_record_actions($db, $uuid, $callUrl);
+                    $sent = $db->prepare("UPDATE deliveries SET attempts = ?, sent = ? WHERE lead_id = ? AND channel = 'telegram'");
+                    $sent->execute([$attempts, $now, $uuid]);
+                    $complete = $db->prepare('UPDATE leads SET completed = ?, payload = NULL WHERE id = ?');
+                    $complete->execute([$now, $uuid]);
+                    $db->commit();
+                } catch (Throwable $exception) {
+                    if ($db->inTransaction()) {
+                        $db->rollBack();
+                    }
+                    throw $exception;
+                }
             } catch (Throwable $exception) {
-                $db->rollBack();
-                throw $exception;
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                error_log(sprintf('BAZILIC website booking delivery failed for %s (%s)', $uuid, $exception::class));
+                if ($stage === 'prepare'
+                    || $exception instanceof JsonException
+                    || $exception instanceof InvalidArgumentException
+                    || $exception instanceof TypeError) {
+                    try {
+                        bazilic_site_booking_dead_letter($db, $chat, $config, $uuid, $priorAttempts + 1, time(), $exception::class);
+                    } catch (Throwable) {
+                        // Never allow one broken row to stop remaining deliveries.
+                    }
+                }
             }
         }
     } finally {
@@ -93,7 +169,7 @@ function bazilic_site_booking_flush(PDO $db, string $directory, array $config, ?
 
 function bazilic_site_booking_status(PDO $db, string $id, string $chat): ?array
 {
-    $query = $db->prepare("SELECT d.lead_id, d.attempts, d.due, d.sent, r.message_id, COALESCE(a.status, 'new') AS booking_status
+    $query = $db->prepare("SELECT d.lead_id, d.attempts, d.due, d.sent, d.failed, r.message_id, COALESCE(a.status, 'new') AS booking_status
         FROM deliveries d LEFT JOIN telegram_receipts r ON r.lead_id = d.lead_id
         LEFT JOIN booking_actions a ON a.lead_id = d.lead_id
         WHERE d.channel = 'telegram' AND (d.lead_id = :id OR (r.chat_id = :chat AND r.message_id = :id))");
@@ -104,6 +180,9 @@ function bazilic_site_booking_status(PDO $db, string $id, string $chat): ?array
     }
 
     $result = ['requestId' => $row['lead_id'], 'attempts' => (int) $row['attempts']];
+    if ($row['failed'] !== null) {
+        return $result + ['status' => 'failed', 'failedAt' => gmdate('c', (int) $row['failed'])];
+    }
     if ($row['sent'] === null) {
         return $result + ['status' => 'queued', 'nextAttemptAt' => gmdate('c', (int) $row['due'])];
     }

@@ -29,9 +29,72 @@ expectSame([], responseFailures($specs['production.home'], $production), 'Produc
 $oldAssets = $production;
 $oldAssets['body'] = str_replace('?v=0123456789abcdef', '', $oldAssets['body']);
 expectSame(['asset-version'], responseFailures($specs['production.home'], $oldAssets), 'Unversioned asset references rejected');
+$unversionedCss = $production;
+$unversionedCss['body'] = str_replace('/styles.css?v=0123456789abcdef', '/styles.css', $unversionedCss['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $unversionedCss), 'Unversioned canonical CSS rejected');
 $mixedAssets = $production;
 $mixedAssets['body'] = str_replace('/app.js?v=0123456789abcdef', '/app.js?v=fedcba9876543210', $mixedAssets['body']);
 expectSame(['asset-version'], responseFailures($specs['production.home'], $mixedAssets), 'Mixed release revisions rejected');
+
+$editorialPhoto = $production;
+$editorialPhoto['body'] = '<head><link href="https://bazilic63.ru/" rel="canonical"><link rel="stylesheet" href="/styles.css?v=0123456789abcdef"></head>'
+    . '<body><script type="module" src="/site-editor-app-0123456789abcdef01234567.js"></script>'
+    . '<script type="module" src="/booking-submit.js?v=0123456789abcdef"></script></body>';
+expectSame([], responseFailures($specs['production.home'], $editorialPhoto), '/site photo publish with content-hashed app JS accepted');
+
+$editorialCssOnly = $production;
+$editorialCssOnly['body'] = '<head><link href="https://bazilic63.ru/" rel="canonical">'
+    . '<link rel="stylesheet" href="/site-editor-advanced-0123456789abcdef01234567.css"></head>'
+    . '<body><script type="module" src="/app.js?v=0123456789abcdef"></script></body>';
+expectSame([], responseFailures($specs['production.home'], $editorialCssOnly), '/site advanced CSS-only publish accepted');
+
+$editorialBoth = $production;
+$editorialBoth['body'] = '<head><link href="https://bazilic63.ru/" rel="canonical">'
+    . '<link rel="stylesheet" href="/site-editor-advanced-0123456789abcdef01234567.css"></head>'
+    . '<body><script type="module" src="/site-editor-app-fedcba9876543210fedcba98.js"></script></body>';
+expectSame([], responseFailures($specs['production.home'], $editorialBoth), '/site advanced CSS+JS publish accepted');
+
+$editorialUnversionedCss = $editorialPhoto;
+$editorialUnversionedCss['body'] = str_replace('/styles.css?v=0123456789abcdef', '/styles.css', $editorialUnversionedCss['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $editorialUnversionedCss), 'Unversioned CSS with /site app JS rejected');
+
+$editorialUnversionedJs = $editorialCssOnly;
+$editorialUnversionedJs['body'] = str_replace('/app.js?v=0123456789abcdef', '/app.js', $editorialUnversionedJs['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $editorialUnversionedJs), 'Unversioned JS with /site CSS rejected');
+
+$editorialMissingCss = $editorialPhoto;
+$editorialMissingCss['body'] = '<head><link href="https://bazilic63.ru/" rel="canonical"></head>'
+    . '<body><script type="module" src="/site-editor-app-0123456789abcdef01234567.js"></script></body>';
+expectSame(['asset-version'], responseFailures($specs['production.home'], $editorialMissingCss), 'Missing CSS with /site app JS rejected');
+
+$editorialDuplicateCss = $editorialBoth;
+$editorialDuplicateCss['body'] = str_replace('</head>', '<link rel="stylesheet" href="/styles.css?v=0123456789abcdef"></head>', $editorialBoth['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $editorialDuplicateCss), 'Duplicate canonical and /site CSS rejected');
+
+$editorialDuplicateJs = $editorialPhoto;
+$editorialDuplicateJs['body'] = str_replace('</body>', '<script type="module" src="/app.js?v=0123456789abcdef"></script></body>', $editorialPhoto['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $editorialDuplicateJs), 'Duplicate canonical and /site JS rejected');
+
+$externalScript = $production;
+$externalScript['body'] = str_replace('</body>', '<script src="https://example.test/evil.js?v=0123456789abcdef"></script></body>', $production['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $externalScript), 'External script rejected');
+
+$protocolRelativeScript = $production;
+$protocolRelativeScript['body'] = str_replace('</body>', '<script src="//example.test/evil.js?v=0123456789abcdef"></script></body>', $production['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $protocolRelativeScript), 'Protocol-relative external script rejected');
+
+$unversionedExtraScript = $production;
+$unversionedExtraScript['body'] = str_replace('</body>', '<script src="/extra.js"></script></body>', $production['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $unversionedExtraScript), 'Unversioned extra local script rejected');
+
+$shortEditorialHash = $editorialBoth;
+$shortEditorialHash['body'] = str_replace('0123456789abcdef01234567', '0123456789abcdef', $editorialBoth['body']);
+expectSame(['asset-version'], responseFailures($specs['production.home'], $shortEditorialHash), 'Short editorial hash rejected');
+
+$stylesAsset = ['status' => 200, 'milliseconds' => 1, 'headers' => [
+    'content-type' => ['text/css; charset=utf-8'], 'cache-control' => ['public, max-age=31536000'],
+], 'body' => 'body{}'];
+expectSame([], responseFailures($specs['production.styles'], $stylesAsset), 'Canonical styles.css probe remains healthy');
 
 $badProduction = $production;
 $badProduction['headers']['set-cookie'] = ['example=fixture'];
@@ -50,6 +113,22 @@ expectSame(['staging-noindex-header'], responseFailures($specs['staging.home'], 
 $staging['body'] = str_replace('<meta content="noindex,nofollow" name="robots">', '', $staging['body']);
 expectSame(['staging-noindex-header', 'staging-noindex-meta'],
     responseFailures($specs['staging.home'], $staging), 'Missing staging meta noindex');
+
+$stagingEditorial = $staging;
+$stagingEditorial['headers']['x-robots-tag'] = ['noindex, nofollow'];
+$stagingEditorial['body'] = '<head><link href="https://bazilic63.ru/" rel="canonical"><meta content="noindex,nofollow" name="robots">'
+    . '<link rel="stylesheet" href="/styles.css?v=0123456789abcdef"><link rel="stylesheet" href="/staging/theme.css?v=0123456789abcdef">'
+    . '<script src="/staging/theme.js?v=0123456789abcdef"></script></head>'
+    . '<body><script src="/site-editor-app-0123456789abcdef01234567.js"></script></body>';
+expectSame(['asset-version'], responseFailures($specs['staging.home'], $stagingEditorial), 'Staging rejects editorial assets');
+$stagingMismatch = $staging;
+$stagingMismatch['headers']['x-robots-tag'] = ['noindex, nofollow'];
+$stagingMismatch['body'] = str_replace('/staging/theme.js?v=0123456789abcdef', '/staging/theme.js?v=fedcba9876543210',
+    '<head><link href="https://bazilic63.ru/" rel="canonical"><meta content="noindex,nofollow" name="robots">'
+    . '<link rel="stylesheet" href="/styles.css?v=0123456789abcdef"><link rel="stylesheet" href="/staging/theme.css?v=0123456789abcdef">'
+    . '<script src="/staging/theme.js?v=0123456789abcdef"></script></head>'
+    . '<body><script src="/app.js?v=0123456789abcdef"></script></body>');
+expectSame(['asset-version'], responseFailures($specs['staging.home'], $stagingMismatch), 'Staging rejects mismatched theme script revision');
 
 $robots = ['status' => 200, 'milliseconds' => 1, 'headers' => [
     'content-type' => ['text/plain'], 'cache-control' => ['max-age=31536000'],

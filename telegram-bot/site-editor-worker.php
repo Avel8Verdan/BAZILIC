@@ -323,10 +323,12 @@ function bazilic_site_editor_prepare_photo(string $bytes): array
 
 function bazilic_site_editor_worker_owned(array $draft, array $config): bool
 {
-    return (string) ($draft['chat_id'] ?? '') === (string) ($config['admin_chat_id'] ?? '')
-        && (string) ($draft['user_id'] ?? '') === (string) ($config['admin_user_id'] ?? '')
-        && preg_match('/\A-[1-9][0-9]*\z/', (string) ($draft['chat_id'] ?? '')) === 1
-        && preg_match('/\A[1-9][0-9]*\z/', (string) ($draft['user_id'] ?? '')) === 1;
+    $chatId = (string) ($draft['chat_id'] ?? '');
+    $userId = bazilic_telegram_id($draft['user_id'] ?? null, true);
+    return $chatId === (string) ($config['admin_chat_id'] ?? '')
+        && preg_match('/\A-[1-9][0-9]*\z/', $chatId) === 1
+        && $userId !== null
+        && bazilic_telegram_is_admin($userId, $config);
 }
 
 function bazilic_site_editor_worker_writes_status(string $path, array $draft, string $state, string $notice): void
