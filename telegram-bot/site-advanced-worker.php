@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/site-editor-worker.php';
+require_once __DIR__ . '/site-advanced-api.php';
 
 final class BazilicSiteAdvancedReviewError extends RuntimeException
 {
@@ -47,7 +48,7 @@ function bazilic_site_advanced_dom_contract(string $html): array
     }
     $xpath = new DOMXPath($document);
     $locked = [];
-    foreach ($xpath->query('//script|//link|//form|//iframe|//base|//object|//embed|//meta[@http-equiv]|//button[@data-booking-open]|//*[@id="bookingDialog"]') as $element) {
+    foreach ($xpath->query('//script|//link|//form|//iframe|//base|//object|//embed|//meta[@http-equiv]|//button[@data-open-booking or @data-booking-open]|//*[@id="bookingDialog"]') as $element) {
         $locked[] = $document->saveHTML($element);
     }
     $urls = [];
@@ -78,7 +79,8 @@ function bazilic_site_advanced_dom_contract(string $html): array
 
 function bazilic_site_advanced_apply(array $base, array $edits): array
 {
-    if (count($edits) < 1 || count($edits) > 16) {
+    // Keep apply bounds aligned with site-advanced-api.php (16 edits, 24 KB find / 32 KB replace).
+    if (count($edits) < 1 || count($edits) > BAZILIC_SITE_ADVANCED_EDITS_MAX) {
         throw new BazilicSiteAdvancedReviewError('Для тестовой сборки нужно от одной до 16 точных правок.');
     }
     $files = $base['files'];
@@ -87,7 +89,7 @@ function bazilic_site_advanced_apply(array $base, array $edits): array
         $find = $edit['find'] ?? null;
         $replace = $edit['replace'] ?? null;
         if (!is_string($file) || !array_key_exists($file, $files) || !is_string($find) || !is_string($replace)
-            || $find === '' || strlen($find) > 24000 || strlen($replace) > 32000 || $find === $replace
+            || $find === '' || strlen($find) > BAZILIC_SITE_ADVANCED_FIND_MAX || strlen($replace) > BAZILIC_SITE_ADVANCED_REPLACE_MAX || $find === $replace
             || !mb_check_encoding($find, 'UTF-8') || !mb_check_encoding($replace, 'UTF-8')
             || str_contains($replace, "\0") || substr_count($files[$file], $find) !== 1) {
             throw new BazilicSiteAdvancedReviewError('Не удалось однозначно применить правку к текущей версии.');

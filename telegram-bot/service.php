@@ -14,6 +14,31 @@ function bazilic_telegram_id(mixed $value, bool $positive = false): ?string
     return preg_match($pattern, $id) ? $id : null;
 }
 
+/** @return list<string> */
+function bazilic_telegram_admin_ids(array $config): array
+{
+    $candidates = [$config['admin_user_id'] ?? null];
+    if (is_array($config['admin_user_ids'] ?? null)) {
+        foreach ($config['admin_user_ids'] as $candidate) {
+            $candidates[] = $candidate;
+        }
+    }
+    $ids = [];
+    foreach ($candidates as $candidate) {
+        $id = bazilic_telegram_id($candidate, true);
+        if ($id !== null && !in_array($id, $ids, true)) {
+            $ids[] = $id;
+        }
+    }
+    return $ids;
+}
+
+function bazilic_telegram_is_admin(string $actorId, array $config): bool
+{
+    $normalized = bazilic_telegram_id($actorId, true);
+    return $normalized !== null && in_array($normalized, bazilic_telegram_admin_ids($config), true);
+}
+
 function bazilic_telegram_open(string $directory): PDO
 {
     $db = new PDO('sqlite:' . $directory . '/state.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -107,26 +132,97 @@ function bazilic_telegram_owner_notice(PDO $db, array $config, int $id, string $
         "БАЗИЛИК · $headline №$id\n$label\n$time\n\n/ticket$suffix $id — прочитать запрос\n/reply$suffix $id текст — ответить\n/close$suffix $id — закрыть", $now);
 }
 
-function bazilic_telegram_operator(PDO $db, array $config, string $text, int $now): void
+function bazilic_telegram_reply_ticket_id(array $message, array $config): ?int
 {
-    $reply = static fn(string $message) => bazilic_telegram_queue($db, $config['admin_chat_id'], 0, $message, $now);
+    $replyTo = $message['reply_to_message'] ?? null;
+    if (!is_array($replyTo)) {
+        return null;
+    }
+    $replyFrom = $replyTo['from'] ?? null;
+    if (is_array($replyFrom) && ($replyFrom['is_bot'] ?? null) === false) {
+        return null;
+    }
+    $replyText = trim(is_string($replyTo['text'] ?? null)
+        ? $replyTo['text']
+        : (is_string($replyTo['caption'] ?? null) ? $replyTo['caption'] : ''));
+    if ($replyText === ''
+        || preg_match('/\A(?:Новая\s+заявка(?![\pL\pN_])[^\r\n]*\R№\s*[0-9a-f-]+|Заявка\s+№\s*[0-9a-f-]+|БАЗИЛИК\s+·\s+сообщение\s+#)/iu', $replyText) === 1
+        || preg_match('/\A(?:Правки\s+сайта\s+БАЗИЛИК|Черновик\s+правки|Предпросмотр\s+правки|Тестовая\s+версия\s+готова|Уточните\s+правку|Редактор\s+сайта)(?![\pL\pN_])/iu', $replyText) === 1) {
+        return null;
+    }
+    if (preg_match('/\AБАЗИЛИК\s+·\s+[^\r\n]*(?<!\pL)запрос(?:а|у)?\s+№([1-9][0-9]{0,14})(?!\d)/iu', $replyText, $match) === 1) {
+        return (int) $match[1];
+    }
+    if (preg_match('/\A(?:Номер\s+запроса|Запрос)\s+№([1-9][0-9]{0,14})(?!\d)/iu', $replyText, $match) === 1) {
+        return (int) $match[1];
+    }
+    if (preg_match('/\A(?:Формат:[ \t]+)?\/reply(?:@([A-Za-z0-9_]+))?[ \t]+([1-9][0-9]{0,14})(?!\d)(?:[ \t]+[^\r\n]*)?\z/iu', $replyText, $match) === 1) {
+        $botUsername = (string) ($config['bot_username'] ?? '');
+        if (($match[1] ?? '') !== '' && $botUsername !== '' && strcasecmp($match[1], $botUsername) !== 0) {
+            return null;
+        }
+        return (int) $match[2];
+    }
+    return null;
+}
+
+function bazilic_telegram_operator(PDO $db, array $config, string $text, int $now, array $message = []): void
+{
+    if ($message !== []) {
+        $sender = $message['from'] ?? null;
+        if (isset($message['sender_chat']) || (is_array($sender) && ($sender['is_bot'] ?? false) === true)) {
+            return;
+        }
+        if (array_key_exists('from', $message) || array_key_exists('chat', $message)) {
+            $actorId = is_array($sender) ? bazilic_telegram_id($sender['id'] ?? null, true) : null;
+            if ($actorId === null || !bazilic_telegram_is_admin($actorId, $config)) {
+                return;
+            }
+            if (isset($message['chat'])
+                && bazilic_telegram_id($message['chat']['id'] ?? null) !== bazilic_telegram_id($config['admin_chat_id'] ?? null)) {
+                return;
+            }
+        }
+    }
+    $reply = static fn(string $replyText) => bazilic_telegram_queue($db, $config['admin_chat_id'], 0, $replyText, $now);
     $suffix = bazilic_telegram_group_suffix($config);
     $help = "Команды администратора БАЗИЛИКа\n/queue$suffix — открытые запросы\n/ticket$suffix 123 — прочитать запрос\n/reply$suffix 123 ваш ответ — ответить гостю\n/close$suffix 123 — закрыть запрос";
-    if (!preg_match('/\A\/(queue|ticket|reply|close)(?:@[A-Za-z0-9_]+)?(?:[ \t]+([1-9][0-9]{0,14}))?(?:[ \t]+([\s\S]+))?\z/i', $text, $parts)) {
-        if ($suffix === '' || preg_match('/\A\/(?:start|help)(?:@[A-Za-z0-9_]+)?\z/i', $text)) {
+    $trimmed = trim($text);
+    $isCommand = str_starts_with($trimmed, '/');
+    $command = '';
+    $id = 0;
+    $answerText = '';
+    if (preg_match('/\A\/(queue|ticket|reply|close)(?:@[A-Za-z0-9_]+)?(?:[ \t]+([1-9][0-9]{0,14}))?(?:[ \t]+([\s\S]+))?\z/i', $trimmed, $parts)) {
+        $command = strtolower($parts[1]);
+        $id = isset($parts[2]) ? (int) $parts[2] : 0;
+        $answerText = $parts[3] ?? '';
+    } elseif (!$isCommand && ($swipeId = bazilic_telegram_reply_ticket_id($message, $config)) !== null) {
+        $command = 'reply';
+        $id = $swipeId;
+        $answerText = $trimmed;
+    } else {
+        if ($suffix === '' || preg_match('/\A\/(?:start|help)(?:@[A-Za-z0-9_]+)?\z/i', $trimmed)) {
             $reply($help);
         }
         return;
     }
-    $command = strtolower($parts[1]);
     if ($command === 'queue') {
         $rows = $db->query("SELECT id, category FROM tickets WHERE status = 'open' ORDER BY id LIMIT 15")->fetchAll(PDO::FETCH_ASSOC);
+        $failedIds = $db->query("SELECT id FROM outbox WHERE status = 'failed' ORDER BY id DESC LIMIT 5")->fetchAll(PDO::FETCH_COLUMN);
         $failed = (int) $db->query("SELECT COUNT(*) FROM outbox WHERE status = 'failed'")->fetchColumn();
+        $pending = (int) $db->query("SELECT COUNT(*) FROM outbox WHERE status = 'pending'")->fetchColumn();
         $summary = $rows ? implode("\n", array_map(static fn(array $row) => '№' . $row['id'] . ' · ' . bazilic_telegram_category($row['category']), $rows)) : 'Открытых запросов нет.';
-        $reply($summary . ($failed ? "\nОшибок отправки за последние 7 дней: $failed." : ''));
+        $details = [];
+        if ($pending > 0) {
+            $details[] = "Ожидают отправки: $pending.";
+        }
+        if ($failed > 0) {
+            $idsLabel = implode(', ', array_map(static fn(mixed $item): string => '#' . (int) $item, $failedIds));
+            $details[] = "Ошибок отправки за последние 7 дней: $failed" . ($idsLabel !== '' ? " (последние: $idsLabel)" : '') . '.';
+        }
+        $reply($summary . ($details !== [] ? "\n" . implode("\n", $details) : ''));
         return;
     }
-    $id = isset($parts[2]) ? (int) $parts[2] : 0;
     if (!$id) {
         $reply($help);
         return;
@@ -149,7 +245,7 @@ function bazilic_telegram_operator(PDO $db, array $config, string $text, int $no
         return;
     }
     if ($command === 'reply') {
-        $answer = bazilic_telegram_clip(trim($parts[3] ?? ''), 2400);
+        $answer = bazilic_telegram_clip(trim($answerText), 2400);
         if ($answer === '') {
             $reply("Формат: /reply$suffix $id текст ответа");
             return;
@@ -240,17 +336,18 @@ function bazilic_telegram_receive(PDO $db, array $config, array $update, int $no
     }
     $chat = $message['chat'] ?? null;
     $sender = $message['from'] ?? null;
-    if (!is_array($chat) || (is_array($sender) && ($sender['is_bot'] ?? false) === true)) {
+    if (!is_array($chat) || isset($message['sender_chat']) || (is_array($sender) && ($sender['is_bot'] ?? false) === true)) {
         return;
     }
     $chatId = bazilic_telegram_id($chat['id'] ?? null);
     if ($chatId === null) {
         return;
     }
-    $text = bazilic_telegram_clip(is_string($message['text'] ?? null) ? $message['text'] : '', 2400);
+    $rawText = is_string($message['text'] ?? null) ? $message['text'] : (is_string($message['caption'] ?? null) ? $message['caption'] : '');
+    $text = bazilic_telegram_clip($rawText, 2400);
     $actorId = is_array($sender) ? bazilic_telegram_id($sender['id'] ?? null, true) : null;
-    $adminRoom = $chatId === $config['admin_chat_id'];
-    if ($adminRoom && $actorId !== $config['admin_user_id']) {
+    $adminRoom = $chatId === bazilic_telegram_id($config['admin_chat_id'] ?? null);
+    if ($adminRoom && ($actorId === null || !bazilic_telegram_is_admin($actorId, $config))) {
         return;
     }
     if (preg_match('/\A\/[A-Za-z0-9_]+@([A-Za-z0-9_]+)(?=\s|\z)/', $text, $address)
@@ -274,7 +371,7 @@ function bazilic_telegram_receive(PDO $db, array $config, array $update, int $no
         $record->execute([$updateId, $now]);
         if ($record->rowCount() === 1) {
             if ($adminRoom) {
-                bazilic_telegram_operator($db, $config, $text, $now);
+                bazilic_telegram_operator($db, $config, $text, $now, $message);
             } else {
                 bazilic_telegram_guest($db, $config, $chatId, $topicId, $text, $now);
             }

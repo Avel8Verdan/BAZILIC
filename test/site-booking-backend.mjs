@@ -18,10 +18,13 @@ const log = join(root, 'telegram.jsonl');
 const actionLog = join(root, 'telegram-actions.jsonl');
 const database = join(directory, 'site-booking.sqlite');
 const fixture = join(root, 'telegram-fixture.php');
-const phpEnv = { ...process.env, BAZILIC_FIXTURE_LOG: log, BAZILIC_FIXTURE_ACTION_LOG: actionLog };
+const modeFile = join(root, 'fixture-mode.txt');
+const errorLog = join(root, 'php-errors.log');
+const phpEnv = { ...process.env, BAZILIC_FIXTURE_LOG: log, BAZILIC_FIXTURE_ACTION_LOG: actionLog, BAZILIC_FIXTURE_MODE_FILE: modeFile };
 const simulatedTelegram = [
   '-d', 'disable_functions=curl_init,curl_setopt_array,curl_exec,curl_getinfo',
   '-d', `auto_prepend_file=${fixture}`,
+  '-d', `error_log=${errorLog}`,
 ];
 let server;
 
@@ -58,6 +61,20 @@ function curl_exec($handle) {
     $log = getenv('BAZILIC_FIXTURE_LOG');
     $attempt = count(file($log, FILE_IGNORE_NEW_LINES)) + 1;
     file_put_contents($log, json_encode($payload, JSON_UNESCAPED_UNICODE) . "\\n", FILE_APPEND | LOCK_EX);
+    $modeFile = getenv('BAZILIC_FIXTURE_MODE_FILE');
+    $mode = is_string($modeFile) && is_file($modeFile) ? trim((string) file_get_contents($modeFile)) : '';
+    if ($mode === '500') {
+        $handle->status = 500;
+        return '{"ok":false,"error_code":500,"description":"Internal Server Error"}';
+    }
+    if ($mode === '403') {
+        $handle->status = 403;
+        return '{"ok":false,"error_code":403,"description":"Forbidden"}';
+    }
+    if ($mode === '200') {
+        $handle->status = 200;
+        return json_encode(['ok' => true, 'result' => ['message_id' => 500 + $attempt]]);
+    }
     $handle->status = $attempt === 2 ? 429 : 200;
     usleep(120000);
     return $handle->status === 429
@@ -209,6 +226,107 @@ function curl_getinfo($handle, $option) { return $handle->status; }
   assert.equal(limited.headers.get('retry-after'), '3600');
   assert.equal((await request(latest)).status, 202);
   assert.equal((await messages()).length, 6);
+
+  // Per-row corrupted payload isolation: malformed row dead-letters without blocking valid row in the same batch.
+  await writeFile(log, '');
+  await writeFile(errorLog, '');
+  await query('$db->exec("DELETE FROM recent");');
+  await writeFile(modeFile, '500');
+  const validAfterCorrupt = { ...booking, requestId: randomUUID(), name: 'Гость Изоляции' };
+  assert.equal((await request(validAfterCorrupt)).status, 202);
+  const corruptId = randomUUID();
+  await exec(php, ['-r', `
+    $db = new PDO('sqlite:' . $argv[1]);
+    $now = time();
+    $db->prepare("INSERT INTO leads (id, digest, received, payload) VALUES (?, 'bad', ?, '{broken-json')")->execute([$argv[2], $now - 100]);
+    $db->prepare("INSERT INTO deliveries (lead_id, channel, due) VALUES (?, 'telegram', 0)")->execute([$argv[2]]);
+    $db->prepare("UPDATE deliveries SET due = 0 WHERE lead_id = ?")->execute([$argv[3]]);
+  `, database, corruptId, validAfterCorrupt.requestId]);
+  await writeFile(modeFile, '200');
+  await manage('retry');
+  const corruptStatus = await status(corruptId);
+  assert.equal(corruptStatus.status, 'failed');
+  assert.equal(corruptStatus.attempts, 1);
+  assert.equal(await query(`echo $db->query("SELECT COALESCE(payload, 'NULL') FROM leads WHERE id = '${corruptId}'")->fetchColumn();`), 'NULL');
+  assert.equal((await status(validAfterCorrupt.requestId)).status, 'delivered');
+  const afterCorruptMsgs = await messages();
+  assert.ok(afterCorruptMsgs.some((entry) => entry.text === `Заявка №${corruptId} не доставлена в Telegram после 1 попыток`));
+  assert.ok(afterCorruptMsgs.some((entry) => entry.text.includes(validAfterCorrupt.requestId)));
+  const errContent = await readFile(errorLog, 'utf8');
+  assert.match(errContent, new RegExp(corruptId));
+  assert.doesNotMatch(errContent, /Гость Изоляции|Бронирования|79990000000/);
+
+  // 7-attempt transient failure cutoff wipes PII, clears open count, and sends non-PII admin alert.
+  await writeFile(log, '');
+  await query('$db->exec("DELETE FROM recent");');
+  await writeFile(modeFile, '500');
+  const exhaustedLead = { ...booking, requestId: randomUUID(), name: 'Семь Попыток', phone: '+79990000002' };
+  assert.equal((await request(exhaustedLead)).status, 202);
+  assert.equal((await status(exhaustedLead.requestId)).status, 'queued');
+  for (let i = 2; i <= 6; i++) {
+    await query(`$db->exec("UPDATE deliveries SET due = 0 WHERE lead_id = '${exhaustedLead.requestId}'");`);
+    await manage('retry');
+    const queuedStep = await status(exhaustedLead.requestId);
+    assert.equal(queuedStep.status, 'queued');
+    assert.equal(queuedStep.attempts, i);
+  }
+  assert.equal(await query(`echo $db->query("SELECT payload IS NOT NULL FROM leads WHERE id = '${exhaustedLead.requestId}'")->fetchColumn();`), '1');
+  await query(`$db->exec("UPDATE deliveries SET due = 0 WHERE lead_id = '${exhaustedLead.requestId}'");`);
+  await manage('retry');
+  const failedStatus = await status(exhaustedLead.requestId);
+  assert.equal(failedStatus.status, 'failed');
+  assert.equal(failedStatus.attempts, 7);
+  assert.equal(await query(`echo $db->query("SELECT COALESCE(payload, 'NULL') || ':' || COALESCE(completed, 0) FROM leads WHERE id = '${exhaustedLead.requestId}'")->fetchColumn();`).then((s) => s.startsWith('NULL:') && !s.endsWith(':0')), true);
+  const deadMsgs = await messages();
+  const alertMsg = deadMsgs.at(-1)?.text ?? '';
+  assert.equal(alertMsg, `Заявка №${exhaustedLead.requestId} не доставлена в Telegram после 7 попыток`);
+  assert.doesNotMatch(alertMsg, /Семь Попыток|79990000002/);
+
+  // Permanent 403 error stops on attempt 1 and wipes PII immediately.
+  await writeFile(log, '');
+  await writeFile(modeFile, '403');
+  const permLead = { ...booking, requestId: randomUUID(), name: 'Запрет Доступа', phone: '+79990000003' };
+  assert.equal((await request(permLead)).status, 202);
+  const permStatus = await status(permLead.requestId);
+  assert.equal(permStatus.status, 'failed');
+  assert.equal(permStatus.attempts, 1);
+  assert.equal(await query(`echo $db->query("SELECT COALESCE(payload, 'NULL') FROM leads WHERE id = '${permLead.requestId}'")->fetchColumn();`), 'NULL');
+  assert.equal((await messages()).at(-1)?.text, `Заявка №${permLead.requestId} не доставлена в Telegram после 1 попыток`);
+
+  // 500 dead-lettered leads do not block intake; 500 stale uncompleted leads block until manage('retry') prunes them.
+  await writeFile(modeFile, '200');
+  await query('$db->exec("DELETE FROM recent");');
+  await exec(php, ['-r', `
+    $db = new PDO('sqlite:' . $argv[1]);
+    $now = time();
+    $db->beginTransaction();
+    $insL = $db->prepare("INSERT INTO leads (id, digest, received, payload, completed) VALUES (?, 'd', ?, NULL, ?)");
+    $insD = $db->prepare("INSERT INTO deliveries (lead_id, channel, attempts, due, failed) VALUES (?, 'telegram', 7, ?, ?)");
+    for ($i = 0; $i < 500; $i++) {
+      $id = sprintf('10000000-0000-4000-8000-%012d', $i);
+      $insL->execute([$id, $now, $now]);
+      $insD->execute([$id, $now, $now]);
+    }
+    $db->commit();
+  `, database]);
+  assert.equal((await request({ ...booking, requestId: randomUUID() })).status, 202);
+
+  await exec(php, ['-r', `
+    $db = new PDO('sqlite:' . $argv[1]);
+    $stale = time() - 604801;
+    $db->beginTransaction();
+    $insL = $db->prepare("INSERT INTO leads (id, digest, received, payload, completed) VALUES (?, 'd', ?, '{}', NULL)");
+    $insD = $db->prepare("INSERT INTO deliveries (lead_id, channel, due) VALUES (?, 'telegram', ?)");
+    for ($i = 0; $i < 500; $i++) {
+      $id = sprintf('20000000-0000-4000-8000-%012d', $i);
+      $insL->execute([$id, $stale]);
+      $insD->execute([$id, $stale]);
+    }
+    $db->commit();
+  `, database]);
+  assert.equal((await request({ ...booking, requestId: randomUUID() })).status, 503);
+  await manage('retry');
+  assert.equal((await request({ ...booking, requestId: randomUUID() })).status, 202);
 
   console.log('Production booking: HTTPS and CORS, validation, idempotency, private dispatch, receipts, retry and payload cleanup verified');
 } finally {

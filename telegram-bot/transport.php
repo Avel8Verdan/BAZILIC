@@ -69,12 +69,12 @@ function bazilic_telegram_api_send(string $token, string $chatId, int $topicId, 
     }
 }
 
-function bazilic_telegram_outbox_flush(PDO $db, string $dir, callable $send, int $limit = 4): int
+function bazilic_telegram_outbox_flush(PDO $db, string $directory, callable $send, int $limit = 10, ?string $adminChatId = null): int
 {
     if ($limit < 1) {
         return 0;
     }
-    $lock = @fopen($dir . '/outbox.lock', 'c');
+    $lock = @fopen($directory . '/outbox.lock', 'c');
     if ($lock === false) {
         return 0;
     }
@@ -95,6 +95,7 @@ function bazilic_telegram_outbox_flush(PDO $db, string $dir, callable $send, int
         $delete = $db->prepare('DELETE FROM outbox WHERE id = ?');
         $fail = $db->prepare("UPDATE outbox SET attempts = ?, status = 'failed', message = '' WHERE id = ?");
         $reschedule = $db->prepare('UPDATE outbox SET attempts = ?, available_at = ? WHERE id = ?');
+        $alertInsert = $db->prepare('INSERT INTO outbox (chat_id, topic_id, message, available_at, created_at) VALUES (?, 0, ?, ?, ?)');
         $delivered = 0;
         foreach ($rows as $row) {
             $id = (int) $row['id'];
@@ -112,6 +113,18 @@ function bazilic_telegram_outbox_flush(PDO $db, string $dir, callable $send, int
             $attempts = (int) $row['attempts'] + 1;
             if (($result['retry'] ?? true) !== true || $attempts >= 7) {
                 $fail->execute([$attempts, $id]);
+                $code = (int) ($result['code'] ?? 0);
+                error_log(sprintf('BAZILIC Telegram outbox permanent failure #%d (attempts=%d, code=%d)', $id, $attempts, $code));
+                if ($adminChatId !== null && $adminChatId !== '' && (string) $row['chat_id'] !== $adminChatId) {
+                    $now = time();
+                    $alertText = sprintf(
+                        "БАЗИЛИК · сообщение #%d не доставлено (попыток: %d, код: %d).\nПроверьте очередь: /queue",
+                        $id,
+                        $attempts,
+                        $code
+                    );
+                    $alertInsert->execute([$adminChatId, $alertText, $now, $now]);
+                }
                 continue;
             }
 

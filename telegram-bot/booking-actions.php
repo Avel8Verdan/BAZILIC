@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/service.php';
 require_once __DIR__ . '/booking-call.php';
 
 function bazilic_booking_actions_schema(PDO $db): void
@@ -122,7 +123,7 @@ function bazilic_booking_action(PDO $db, array $config, array $callback, callabl
         if ($chatId === null || !str_starts_with($chatId, '-') || !in_array($chat['type'] ?? '', ['group', 'supergroup'], true)
             || $chatId !== bazilic_telegram_id($config['admin_chat_id'] ?? null)
             || $senderId === null || ($sender['is_bot'] ?? false) === true
-            || $senderId !== bazilic_telegram_id($config['admin_user_id'] ?? null, true)
+            || !bazilic_telegram_is_admin($senderId, $config)
             || !is_int($messageId) || $messageId < 1
             || !is_string($data) || !preg_match('/\Abooking:(claim|confirmed|declined|status):([0-9a-f-]{36})\z/', $data, $match)
             || !bazilic_lead_request_id($match[2])) {
@@ -200,6 +201,15 @@ function bazilic_booking_refresh_action(PDO $db, string $chat, string $uuid, cal
 
             $due = null;
             $attempts = 0;
+            if ((int) $row['refresh_attempts'] >= 10) {
+                $attempts = (int) $row['refresh_attempts'];
+                $update->execute([null, $attempts, $uuid, $row['status']]);
+                error_log(sprintf('BAZILIC booking keyboard refresh abandoned for %s after %d attempts', $uuid, $attempts));
+                if ($update->rowCount() > 0) {
+                    return;
+                }
+                continue;
+            }
             try {
                 $edited = $telegram('editMessageReplyMarkup', [
                     'chat_id' => $chat,
@@ -210,14 +220,21 @@ function bazilic_booking_refresh_action(PDO $db, string $chat, string $uuid, cal
                     $callUrl = bazilic_booking_previous_call_url($edited, $config, $uuid, $chat, (int) $row['message_id']);
                     if ($callUrl !== null) {
                         $setCall->execute([$callUrl, $uuid]);
-                        // The returned bot message lets recent cards gain a call link without retaining a phone number.
-                        continue;
+                        if ($setCall->rowCount() > 0) {
+                            // The returned bot message lets recent cards gain a call link without retaining a phone number.
+                            continue;
+                        }
                     }
                 }
             } catch (Throwable $exception) {
                 if (!preg_match('/\A(?:Bad Request: )?message is not modified\b/i', $exception->getMessage())) {
                     $attempts = (int) $row['refresh_attempts'] + 1;
-                    $due = time() + min(21600, 60 * 2 ** min($attempts - 1, 9));
+                    if ($attempts >= 10) {
+                        $due = null;
+                        error_log(sprintf('BAZILIC booking keyboard refresh abandoned for %s after %d attempts', $uuid, $attempts));
+                    } else {
+                        $due = time() + min(21600, 60 * 2 ** min($attempts - 1, 9));
+                    }
                 }
             }
             $update->execute([$due, $attempts, $uuid, $row['status']]);

@@ -27,6 +27,10 @@ function probeSpecs(): array
         $probes['staging.' . $id] = $html + ['url' => STAGE . $path, 'canonical' => PROD . $path, 'scope' => 'staging'];
     }
     $probes['production.home']['assets'] = ['/styles.css', '/app.js'];
+    $probes['production.home']['editorialAssets'] = [
+        '/styles.css' => '~^/site-editor-advanced-[a-f0-9]{24}\.css$~D',
+        '/app.js' => '~^/site-editor-app-[a-f0-9]{24}\.js$~D',
+    ];
     $probes['staging.home']['assets'] = ['/styles.css', '/app.js', '/staging/theme.css', '/staging/theme.js'];
     $probes['production.sitemap'] = ['url' => PROD . '/sitemap.xml', 'status' => 200, 'type' => 'application/xml', 'cache' => 'revalidate', 'sitemap' => array_map(static fn(string $path): string => PROD . $path, array_values($paths))];
     foreach (['production' => PROD, 'staging' => STAGE] as $environment => $base) {
@@ -148,17 +152,44 @@ function readHtmlMetadata(string $html): array
     return [$canonical, directives($robots), $resources];
 }
 
-function assetVersionsMatch(array $paths, array $resources): bool
+function assetVersionsMatch(array $paths, array $resources, array $editorialPatterns = []): bool
 {
-    $versions = [];
-    foreach ($paths as $path) {
-        $matching = array_values(array_filter($resources, static fn(string $value): bool => parse_url($value, PHP_URL_PATH) === $path));
-        if (count($matching) !== 1 || !preg_match('~^' . preg_quote($path, '~') . '\?v=([a-f0-9]{16})$~D', $matching[0], $matches)) {
+    foreach ($resources as $resource) {
+        if (str_contains($resource, '..')) {
             return false;
         }
-        $versions[] = $matches[1];
+        $isCanonical = preg_match('~^/[A-Za-z0-9_.-][A-Za-z0-9_./-]*\.(?:css|js)\?v=[a-f0-9]{16}$~D', $resource) === 1;
+        $isEditorial = false;
+        if (!$isCanonical) {
+            foreach ($editorialPatterns as $pattern) {
+                if (preg_match($pattern, $resource) === 1) {
+                    $isEditorial = true;
+                    break;
+                }
+            }
+        }
+        if (!$isCanonical && !$isEditorial) {
+            return false;
+        }
     }
-    return count(array_unique($versions)) === 1;
+    $versions = [];
+    foreach ($paths as $path) {
+        $editorialPattern = $editorialPatterns[$path] ?? null;
+        $matching = array_values(array_filter(
+            $resources,
+            static fn(string $value): bool => parse_url($value, PHP_URL_PATH) === $path
+                || ($editorialPattern !== null && preg_match($editorialPattern, $value) === 1),
+        ));
+        if (count($matching) !== 1) {
+            return false;
+        }
+        if (preg_match('~^' . preg_quote($path, '~') . '\?v=([a-f0-9]{16})$~D', $matching[0], $matches) === 1) {
+            $versions[] = $matches[1];
+        } elseif ($editorialPattern === null || preg_match($editorialPattern, $matching[0]) !== 1) {
+            return false;
+        }
+    }
+    return count(array_unique($versions)) <= 1;
 }
 
 function robotsMatch(string $environment, string $body): bool
@@ -247,7 +278,7 @@ function responseFailures(array $probe, array $response): array
         if ($probe['scope'] === 'production' && array_intersect(['none', 'noindex'], [...$robotsMeta, ...$robotsHeader])) {
             $failures[] = 'production-indexing';
         }
-        if (isset($probe['assets']) && !assetVersionsMatch($probe['assets'], $resources)) {
+        if (isset($probe['assets']) && !assetVersionsMatch($probe['assets'], $resources, $probe['editorialAssets'] ?? [])) {
             $failures[] = 'asset-version';
         }
     }

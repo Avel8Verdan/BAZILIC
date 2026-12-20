@@ -7,6 +7,9 @@ require_once __DIR__ . '/site-editor.php';
 const BAZILIC_SITE_ADVANCED_BODY_MAX = 512_000;
 const BAZILIC_SITE_ADVANCED_LEASE_SECONDS = 900;
 const BAZILIC_SITE_ADVANCED_FILES = ['index.html', 'styles.css', 'app.js'];
+const BAZILIC_SITE_ADVANCED_EDITS_MAX = 16;
+const BAZILIC_SITE_ADVANCED_FIND_MAX = 24_000;
+const BAZILIC_SITE_ADVANCED_REPLACE_MAX = 32_000;
 
 function bazilic_site_advanced_hex(mixed $value, int $length): bool
 {
@@ -39,11 +42,12 @@ function bazilic_site_advanced_http_status(string $directory, array $server): in
 function bazilic_site_advanced_owned(array $draft, string $id, array $config): bool
 {
     $chat = bazilic_telegram_id($config['admin_chat_id'] ?? null);
-    $user = bazilic_telegram_id($config['admin_user_id'] ?? null, true);
-    return $chat !== null && str_starts_with($chat, '-') && $user !== null
+    $user = bazilic_telegram_id($draft['user_id'] ?? null, true);
+    return $chat !== null && str_starts_with($chat, '-')
         && ($draft['id'] ?? null) === $id
         && bazilic_telegram_id($draft['chat_id'] ?? null) === $chat
-        && bazilic_telegram_id($draft['user_id'] ?? null, true) === $user;
+        && $user !== null
+        && bazilic_telegram_is_admin($user, $config);
 }
 
 function bazilic_site_advanced_base(string $editor, array $draft): ?array
@@ -117,7 +121,7 @@ function bazilic_site_advanced_result(mixed $result): ?array
     if (!in_array($status, ['ready', 'question', 'unsupported', 'failed'], true)
         || !is_string($summary) || trim($summary) === '' || !mb_check_encoding($summary, 'UTF-8')
         || mb_strlen($summary, 'UTF-8') > 600 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\p{Cf}]/u', $summary) !== 0
-        || !is_array($edits) || !array_is_list($edits) || count($edits) > 24
+        || !is_array($edits) || !array_is_list($edits) || count($edits) > BAZILIC_SITE_ADVANCED_EDITS_MAX
         || ($status === 'ready') !== ($edits !== [])) {
         return null;
     }
@@ -127,8 +131,8 @@ function bazilic_site_advanced_result(mixed $result): ?array
         $find = $edit['find'] ?? null;
         $replace = $edit['replace'] ?? null;
         if (!in_array($file, BAZILIC_SITE_ADVANCED_FILES, true)
-            || !is_string($find) || $find === '' || strlen($find) > 100_000
-            || !is_string($replace) || strlen($replace) > 140_000 || $find === $replace
+            || !is_string($find) || $find === '' || strlen($find) > BAZILIC_SITE_ADVANCED_FIND_MAX
+            || !is_string($replace) || strlen($replace) > BAZILIC_SITE_ADVANCED_REPLACE_MAX || $find === $replace
             || str_contains($find, "\0") || str_contains($replace, "\0")
             || !mb_check_encoding($find, 'UTF-8') || !mb_check_encoding($replace, 'UTF-8')) {
             return null;

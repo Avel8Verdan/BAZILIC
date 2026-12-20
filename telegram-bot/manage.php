@@ -105,31 +105,37 @@ function bazilic_site_editor_register_command(array $config): void
         || bazilic_telegram_id($group['id'] ?? null) !== $chatId) {
         throw new RuntimeException('Редактор можно зарегистрировать только в привязанной группе.');
     }
-    $scope = ['type' => 'chat_member', 'chat_id' => $chatId, 'user_id' => (int) $config['admin_user_id']];
-    $member = bazilic_telegram_control($config, 'getChatMember', [
-        'chat_id' => $chatId, 'user_id' => (int) $config['admin_user_id'],
-    ]);
-    $fallback = [['type' => 'chat', 'chat_id' => $chatId], ['type' => 'all_group_chats'], ['type' => 'default']];
-    if (in_array($member['status'] ?? '', ['creator', 'administrator'], true)) {
-        array_unshift($fallback, ['type' => 'chat_administrators', 'chat_id' => $chatId], ['type' => 'all_chat_administrators']);
+    $adminIds = bazilic_telegram_admin_ids($config);
+    if ($adminIds === [] && isset($config['admin_user_id']) && $config['admin_user_id'] !== '') {
+        $adminIds = [(string) $config['admin_user_id']];
     }
-    foreach (['', 'ru'] as $language) {
-        $arguments = ['scope' => $scope];
-        if ($language !== '') {
-            $arguments['language_code'] = $language;
+    foreach ($adminIds as $adminId) {
+        $scope = ['type' => 'chat_member', 'chat_id' => $chatId, 'user_id' => (int) $adminId];
+        $member = bazilic_telegram_control($config, 'getChatMember', [
+            'chat_id' => $chatId, 'user_id' => (int) $adminId,
+        ]);
+        $fallback = [['type' => 'chat', 'chat_id' => $chatId], ['type' => 'all_group_chats'], ['type' => 'default']];
+        if (in_array($member['status'] ?? '', ['creator', 'administrator'], true)) {
+            array_unshift($fallback, ['type' => 'chat_administrators', 'chat_id' => $chatId], ['type' => 'all_chat_administrators']);
         }
-        $commands = bazilic_telegram_control($config, 'getMyCommands', $arguments);
-        foreach ($fallback as $otherScope) {
-            if ($commands !== []) {
-                break;
+        foreach (['', 'ru'] as $language) {
+            $arguments = ['scope' => $scope];
+            if ($language !== '') {
+                $arguments['language_code'] = $language;
             }
-            $commands = bazilic_telegram_control($config, 'getMyCommands', array_replace($arguments, ['scope' => $otherScope]));
-        }
-        $commands = array_values(array_filter($commands, static fn(array $item): bool => ($item['command'] ?? '') !== 'site'));
-        $commands[] = ['command' => 'site', 'description' => 'Редактировать сайт БАЗИЛИК'];
-        bazilic_telegram_control($config, 'setMyCommands', $arguments + ['commands' => $commands]);
-        if (bazilic_telegram_control($config, 'getMyCommands', $arguments) !== $commands) {
-            throw new RuntimeException('Telegram не подтвердил список команд редактора.');
+            $commands = bazilic_telegram_control($config, 'getMyCommands', $arguments);
+            foreach ($fallback as $otherScope) {
+                if ($commands !== []) {
+                    break;
+                }
+                $commands = bazilic_telegram_control($config, 'getMyCommands', array_replace($arguments, ['scope' => $otherScope]));
+            }
+            $commands = array_values(array_filter($commands, static fn(array $item): bool => ($item['command'] ?? '') !== 'site'));
+            $commands[] = ['command' => 'site', 'description' => 'Редактировать сайт БАЗИЛИК'];
+            bazilic_telegram_control($config, 'setMyCommands', $arguments + ['commands' => $commands]);
+            if (bazilic_telegram_control($config, 'getMyCommands', $arguments) !== $commands) {
+                throw new RuntimeException('Telegram не подтвердил список команд редактора.');
+            }
         }
     }
     echo "Команда /site доступна оператору в рабочей группе.\n";
@@ -166,7 +172,7 @@ try {
             try {
                 $db = bazilic_telegram_open($directory);
                 bazilic_telegram_outbox_flush($db, $directory, static fn(string $chat, int $topic, string $message) =>
-                    bazilic_telegram_api_send($config['token'], $chat, $topic, $message), 20);
+                    bazilic_telegram_api_send($config['token'], $chat, $topic, $message), 20, $config['admin_chat_id'] ?? null);
                 bazilic_telegram_prune($db, time());
             } finally {
                 try {
@@ -184,11 +190,14 @@ try {
                             bazilic_site_editor_cli($directory, $config);
                         }
                     } finally {
-                        if (is_file($directory . '/site-editor/advanced-enabled.json')) {
-                            bazilic_site_advanced_cli($directory, $config);
-                            if (is_file($directory . '/site-editor/cloud-config.json')
-                                && bazilic_site_cloud_cli($directory, $config) === 'submitted') {
+                        if (is_file(__DIR__ . '/site-editor.php')) {
+                            require_once __DIR__ . '/site-editor.php';
+                            if (bazilic_site_editor_advanced_enabled($directory . '/site-editor', $config)) {
                                 bazilic_site_advanced_cli($directory, $config);
+                                if (is_file($directory . '/site-editor/cloud-config.json')
+                                    && bazilic_site_cloud_cli($directory, $config) === 'submitted') {
+                                    bazilic_site_advanced_cli($directory, $config);
+                                }
                             }
                         }
                     }

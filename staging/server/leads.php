@@ -153,8 +153,12 @@ function bazilic_lead_db(string $directory, string $filename = 'booking.sqlite')
     )');
     $db->exec('CREATE TABLE IF NOT EXISTS deliveries (
         lead_id TEXT NOT NULL, channel TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
-        due INTEGER NOT NULL, sent INTEGER, PRIMARY KEY (lead_id, channel)
+        due INTEGER NOT NULL, sent INTEGER, failed INTEGER, PRIMARY KEY (lead_id, channel)
     )');
+    $columns = array_column($db->query('PRAGMA table_info(deliveries)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('failed', $columns, true)) {
+        $db->exec('ALTER TABLE deliveries ADD COLUMN failed INTEGER');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS delivery_schedule ON deliveries (sent, due)');
     $db->exec('CREATE TABLE IF NOT EXISTS recent (source TEXT NOT NULL, received INTEGER NOT NULL)');
     $db->exec('CREATE INDEX IF NOT EXISTS recent_by_time ON recent (received)');
@@ -235,10 +239,10 @@ function bazilic_prune_leads(PDO $db, int $now): void
     $db->beginTransaction();
     try {
         $cutoff = $now - 604800;
-        $cleanup = $db->prepare('DELETE FROM deliveries WHERE lead_id IN (SELECT id FROM leads WHERE completed < ?)');
-        $cleanup->execute([$cutoff]);
-        $cleanup = $db->prepare('DELETE FROM leads WHERE completed < ?');
-        $cleanup->execute([$cutoff]);
+        $cleanup = $db->prepare('DELETE FROM deliveries WHERE lead_id IN (SELECT id FROM leads WHERE completed < ? OR (completed IS NULL AND received < ?))');
+        $cleanup->execute([$cutoff, $cutoff]);
+        $cleanup = $db->prepare('DELETE FROM leads WHERE completed < ? OR (completed IS NULL AND received < ?)');
+        $cleanup->execute([$cutoff, $cutoff]);
         $cleanup = $db->prepare('DELETE FROM recent WHERE received < ?');
         $cleanup->execute([$now - 3600]);
         $db->commit();

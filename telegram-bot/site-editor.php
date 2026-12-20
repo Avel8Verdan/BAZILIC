@@ -68,7 +68,7 @@ function bazilic_site_editor_identity(array $message, array $sender, array $conf
     if ($chatId === null || $userId === null || !str_starts_with($chatId, '-')
         || !in_array($chat['type'] ?? null, ['group', 'supergroup'], true)
         || $chatId !== bazilic_telegram_id($config['admin_chat_id'] ?? null)
-        || $userId !== bazilic_telegram_id($config['admin_user_id'] ?? null, true)
+        || !bazilic_telegram_is_admin($userId, $config)
         || isset($message['sender_chat']) || ($sender['is_bot'] ?? false)) {
         return null;
     }
@@ -550,7 +550,10 @@ function bazilic_site_editor_message(string $directory, array $config, array $me
                 bazilic_site_editor_send($telegram, $draft, 'Подготовка тестовых версий сейчас недоступна.', [], $id);
                 return true;
             }
-            bazilic_site_editor_advanced_receive($draft, $telegram, is_string($message['text'] ?? null) ? $input : '', $id);
+            $advancedInput = is_string($message['text'] ?? null) && $message['text'] !== ''
+                ? $message['text']
+                : (is_string($message['caption'] ?? null) ? $message['caption'] : '');
+            bazilic_site_editor_advanced_receive($draft, $telegram, $advancedInput, $id);
         } else {
             try {
                 $patch = bazilic_site_editor_patch($draft, $catalog, $input, $message);

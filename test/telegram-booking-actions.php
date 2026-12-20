@@ -163,7 +163,88 @@ try {
     ], $betweenEdits, 'A newer committed status renders after an in-flight edit');
     bookingExpect('confirmed', $state($raceId)['status'], 'Concurrent callback retains the newer decision');
     bookingExpect(null, $state($raceId)['refresh_due'], 'Latest rendered status is the one marked synchronized');
+
+    // Multi-operator support via admin_user_ids.
+    $multiId = 'b1111111-1111-4111-8111-111111111111';
+    $lead->execute([$multiId, $now, $now]);
+    $receipt->execute([$multiId, 249]);
+    bazilic_booking_record_actions($db, $multiId, $contact);
+    $multiConfig = $config + ['admin_user_ids' => ['903', 904]];
+
+    $calls = [];
+    bazilic_booking_action($db, $multiConfig, bookingCallback($multiId, 'claim', 249, 902), $telegram);
+    bookingExpect(['answerCallbackQuery'], array_column($calls, 0), 'Unlisted operator remains rejected');
+    bookingExpect('new', $state($multiId)['status'], 'Rejected callback leaves multi-operator lead unchanged');
+
+    $calls = [];
+    $botCallback = bookingCallback($multiId, 'claim', 249, 903);
+    $botCallback['from']['is_bot'] = true;
+    bazilic_booking_action($db, $multiConfig, $botCallback, $telegram);
+    bookingExpect(['answerCallbackQuery'], array_column($calls, 0), 'Bot flag overrides admin_user_ids membership');
+
+    $calls = [];
+    bazilic_booking_action($db, $multiConfig, bookingCallback($multiId, 'claim', 249, 903), $telegram);
+    bookingExpect(['answerCallbackQuery', 'editMessageReplyMarkup'], array_column($calls, 0), 'Secondary string operator can claim booking');
+    bookingExpect('working', $state($multiId)['status'], 'Secondary operator claim transitions status to working');
+
+    $calls = [];
+    bazilic_booking_action($db, $multiConfig, bookingCallback($multiId, 'confirmed', 249, 904), $telegram);
+    bookingExpect(['answerCallbackQuery', 'editMessageReplyMarkup'], array_column($calls, 0), 'Secondary integer operator can confirm booking');
+    bookingExpect('confirmed', $state($multiId)['status'], 'Secondary operator decision transitions status to confirmed');
+
+    // Bounded refresh_attempts (cap at 10) with non-PII logging.
+    $errorLogFile = $dir . '/php-errors.log';
+    $previousErrorLog = ini_set('error_log', $errorLogFile);
+    $capId = 'c2222222-2222-4222-8222-222222222222';
+    $preCapId = 'd3333333-3333-4333-8333-333333333333';
+    $lead->execute([$capId, $now, $now]);
+    $receipt->execute([$capId, 250]);
+    $db->prepare("INSERT INTO booking_actions (lead_id, status, call_url, refresh_due, refresh_attempts) VALUES (?, 'working', ?, 0, 8)")
+        ->execute([$capId, $contact]);
+    $readRefresh = static function (string $id) use ($db): array {
+        $q = $db->prepare('SELECT refresh_due, refresh_attempts FROM booking_actions WHERE lead_id = ?');
+        $q->execute([$id]);
+        return $q->fetch(PDO::FETCH_ASSOC);
+    };
+
+    $editFailure = 'Telegram unavailable';
+    $calls = [];
+    bazilic_booking_refresh_actions($db, $multiConfig, $telegram);
+    bookingExpect(['editMessageReplyMarkup'], array_column($calls, 0), 'Ninth failed refresh attempts Telegram edit');
+    $ninth = $readRefresh($capId);
+    bookingExpect(9, (int) $ninth['refresh_attempts'], 'Ninth failure increments refresh_attempts to 9');
+    bookingExpect(true, is_int($ninth['refresh_due']) && $ninth['refresh_due'] > time(), 'Ninth failure schedules one final retry');
+
+    $db->prepare('UPDATE booking_actions SET refresh_due = 0 WHERE lead_id = ?')->execute([$capId]);
+    $calls = [];
+    bazilic_booking_refresh_actions($db, $multiConfig, $telegram);
+    bookingExpect(['editMessageReplyMarkup'], array_column($calls, 0), 'Tenth attempt tries Telegram edit once more');
+    $tenth = $readRefresh($capId);
+    bookingExpect(10, (int) $tenth['refresh_attempts'], 'Tenth failure records refresh_attempts = 10');
+    bookingExpect(null, $tenth['refresh_due'], 'Tenth failure stops retrying by clearing refresh_due');
+
+    $calls = [];
+    bazilic_booking_refresh_actions($db, $multiConfig, $telegram);
+    bookingExpect([], $calls, 'Capped row is never retried again on subsequent cron ticks');
+
+    $lead->execute([$preCapId, $now, $now]);
+    $receipt->execute([$preCapId, 251]);
+    $db->prepare("INSERT INTO booking_actions (lead_id, status, call_url, refresh_due, refresh_attempts) VALUES (?, 'working', ?, 0, 10)")
+        ->execute([$preCapId, $contact]);
+    $calls = [];
+    bazilic_booking_refresh_actions($db, $multiConfig, $telegram);
+    bookingExpect([], $calls, 'Pre-capped row (attempts >= 10) makes no Telegram API call');
+    bookingExpect(null, $readRefresh($preCapId)['refresh_due'], 'Pre-capped row has refresh_due cleared');
+
+    $logged = file_get_contents($errorLogFile) ?: '';
+    bookingExpect(true, str_contains($logged, $capId) && str_contains($logged, $preCapId), 'Refresh cutoff logs affected lead UUIDs');
+    bookingExpect(false, str_contains($logged, '12025550147') || str_contains($logged, 'Тест'), 'Refresh cutoff logs contain no PII');
 } finally {
+    if (isset($previousErrorLog) && $previousErrorLog !== false) {
+        ini_set('error_log', $previousErrorLog);
+    } else {
+        ini_restore('error_log');
+    }
     foreach (glob($dir . '/*') ?: [] as $file) {
         unlink($file);
     }

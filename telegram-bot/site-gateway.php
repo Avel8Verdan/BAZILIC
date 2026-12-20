@@ -25,6 +25,27 @@ final class BazilicSiteGatewayError extends RuntimeException
     }
 }
 
+function bazilic_site_gateway_is_quota_error(string $body): bool
+{
+    $text = $body;
+    $decoded = json_decode($body, true);
+    if (is_array($decoded)) {
+        $parts = [];
+        array_walk_recursive($decoded, static function (mixed $value) use (&$parts): void {
+            if (is_string($value)) {
+                $parts[] = $value;
+            }
+        });
+        if ($parts !== []) {
+            $text = implode(' ', $parts);
+        }
+    }
+    return preg_match(
+        '/(?:insufficient[_\s-]*(?:funds|balance|quota|credits?)|quota[_\s-]*(?:exceeded|exhausted|limit)|balance[_\s-]*(?:too[_\s-]*low|exhausted|zero|exceeded)|out[_\s-]*of[_\s-]*(?:funds|credits)|payment[_\s-]*required|\b(?:quota|balance)\b|недостаточн[а-яё]*\s+(?:средств|баланс)|нулев[а-яё]*\s+баланс|квот[а-яё]*)/iu',
+        $text,
+    ) === 1;
+}
+
 /** @return array{status:int,body:string} */
 function bazilic_site_gateway_request(#[SensitiveParameter] string $apiKey, #[SensitiveParameter] array $payload): array
 {
@@ -142,7 +163,8 @@ PROMPT;
     if ($status !== 200) {
         $category = match (true) {
             in_array($status, [401, 403, 404, 410], true) => 'configuration',
-            in_array($status, [402, 422], true) => 'quota',
+            $status === 402 => 'quota',
+            $status === 422 => bazilic_site_gateway_is_quota_error($body) ? 'quota' : 'input',
             in_array($status, [0, 408, 425, 429], true) || $status >= 500 => 'transient',
             $status === 400 || $status === 413 => 'input',
             default => 'response',
